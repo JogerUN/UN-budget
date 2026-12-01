@@ -84,7 +84,7 @@ flowchart TB
         %% Internal business dependencies
         TxMgmt -.->|"get_categories(user_id)"| BudgetMgmt
         TxMgmt -.->|"validate_paymethod(user_id, paymethod_id)"| PaymethodMgmt
-        TxMgmt -.->|"verify_category_limit(user_id, category_id, amount_cop)"| BalanceMgr
+        TxMgmt -.->|"verify_category_limit(user_id, category_id, amount_cop, date)"| BalanceMgr
     end
 
     %% DATA ACCESS LAYER
@@ -384,8 +384,6 @@ Behavior flow:
 
         // 4. Assign initial state and audit timestamps
         expense.record_state <- "Active"
-        expense.created_at <- CurrentTimestamp()
-        expense.updated_at <- CurrentTimestamp()
 
         // 5. Persist the expense in the Finance Repository
         Try
@@ -400,7 +398,8 @@ Behavior flow:
         limit_status <- BalanceManager.verify_category_limit(
             expense.user_id,
             expense.category_id,
-            expense.amount_cop
+            expense.amount_cop,
+            expense.date
         )
 
         // 7. Confirm successful registration with optional overrun alert
