@@ -364,8 +364,6 @@ Each rule is enforced in the component that owns the data (Section 2.3). When th
 | Every entity or document type is reflected in the class diagrams, or the reason it is not is stated | `Budget`, `CategoryBudget`, `Category`, `Expense`, and `Income` are explicitly modeled in Deliverable 1 class diagrams. `USER` and `PAYMETHOD` are persisted in the ER data model (`User Management` and `Account & Payment Method Manager`) and referenced via `user_id` and `paymethod_id` FKs in `Expense`, `Income`, and `Budget`. |
 | Every persisted information element has exactly one authoritative owner | Responsibility for maintaining information is distributed according to Section 2.3: `Transaction Management` owns `EXPENSE` and `INCOME`; `Budget Management` owns `BUDGET`, `CATEGORY_BUDGET`, and `CATEGORY`; `Account & Payment Method Manager` owns `PAYMETHOD`; `User Management` owns `USER`. |
 | The contract agrees with the sequence diagram and with the data model (same behavior in all three views) | The `register_expense(expense)` contract aligns with diagram 1.2 and the ER model: it validates required fields (`amount_cop > 0`, valid `category_id` and `paymethod_id`), persists via `Finance Repository`, and verifies category limits via `Balance Manager` (`BR-02`), returning `RegistrationResult`. All identifiers, monetary types (`Decimal`/`numeric`), and naming conventions (`snake_case` methods, `PascalCase` classes) are standardized across Deliverable 1 and Deliverable 2. |
-| Added the expense `date` to `BalanceManager.verify_category_limit(user_id, category_id, amount_cop, date)` | — (Deliverable 2 §1.2 only) | The date selects the budget month and the period to sum; without it the Balance Manager could compare an expense against the wrong month. |
-| Audit timestamps (`created_at`, `updated_at`) are assigned by the database, not by the action classes | §3.4 (step 5 of `register_expense`) | Single source of truth for timestamps; matches the `Finance Repository` contract. |
 
 ### Changes to Deliverable 1 (30/11/2026)
 
@@ -377,6 +375,8 @@ Each rule is enforced in the component that owns the data (Section 2.3). When th
 | Updated `DefineBudget.define_budget` signature to accept `allocations` and return `List<CategoryBudget>` | §3.2 | Enables saving `Budget` and `CategoryBudget` entries in a single `save_all` flush (`BR-01`). |
 | Standardized all class, method, and attribute names to English and `snake_case` | §3.2, §3.3, §3.4, §5 (Decision B), §6 | Enforces `naming_convention.md` and eliminates Spanish/English mismatches. |
 | Added `Budget.__init__` and `RegistrationResult` explicitly to Class Diagrams | §3.2 | Resolves missing symbol references from Deliverable 2 sequence diagrams. |
+| Added the expense `date` to `BalanceManager.verify_category_limit(user_id, category_id, amount_cop, date)` | — (Deliverable 2 §1.2 only) | The date selects the budget month and the period to sum; without it the Balance Manager could compare an expense against the wrong month. |
+| Audit timestamps (`created_at`, `updated_at`) are assigned by the database, not by the action classes | §3.4 (step 5 of `register_expense`) | Single source of truth for timestamps; matches the `Finance Repository` contract. |
 
 ---
 
