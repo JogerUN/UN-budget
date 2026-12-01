@@ -134,19 +134,21 @@ sequenceDiagram
         RE-->>UI: RegistrationResult(status="Rejected", error="InvalidData", alert=None)
         UI-->>User: Display validation error message
     else Valid expense data
-        RE->>RE: set record_state="Active", created_at, updated_at
+        RE->>RE: set record_state="Active"
         RE->>Repo: save(expense)
-        activate Repo
+        Note right of Repo: created_at and updated_at are assigned by the database
 
         alt Persistence failure (StorageError)
+            activate Repo
             Repo-->>RE: raises StorageError
             deactivate Repo
             RE-->>UI: RegistrationResult(status="Failed", error="StorageError", alert=None)
             UI-->>User: Display registration failure message
         else Persistence successful
+            activate Repo
             Repo-->>RE: saved_expense
             deactivate Repo
-            RE->>BM: verify_category_limit(user_id, category_id, amount_cop)
+            RE->>BM: verify_category_limit(user_id, category_id, amount_cop, date)
             activate BM
 
             alt Expense exceeds category budget limit
@@ -173,7 +175,7 @@ sequenceDiagram
 | **Main flow, steps 1–4:** User completes and submits expense form | `submit_expense` | `amount_cop`, `date`, `paymethod_id`, `category_id` (`expense_type` derived via `Category.type`) | Handled by `Web App` (transaction registration capability, **Section 2.2**) |
 | **Main flow, step 5:** Coordinate input validation | `register_expense(expense)` | `expense: Expense` domain entity | `RegisterExpense.register_expense(expense)` (**Section 3.2** and **3.4**) |
 | **Main flow, step 6:** Persist valid expense in storage | `save(expense)` | `expense: Expense` domain entity | `Finance Repository` storage capability (**Section 2.2**) |
-| **Main flow, steps 7–9:** Verify category budget limit and detect overrun | `verify_category_limit`, `BudgetLimitStatus(is_overrun=True, alert="Overrun")` | `user_id`, `category_id`, `amount_cop`; returns overrun boolean flag and alert | `Balance Manager` alert on overruns capability (**Section 2.2** and **Section 5 Decision A**) |
+| **Main flow, steps 7–9:** Verify category budget limit and detect overrun | `verify_category_limit(user_id, category_id, amount_cop, date)`, `BudgetLimitStatus(is_overrun=True, alert="Overrun")` | `user_id`, `category_id`, `amount_cop`, `date`. The expense `date` selects the budget month and the period summed with `sum_for_category`. Because `save` already flushed the expense, that sum already includes it, so `amount_cop` is not added again. Returns the overrun flag and alert | `Balance Manager` alert on overruns capability (**Section 2.2** and **Section 5 Decision A**) |
 | **Main flow, step 10:** Confirm registered expense with visual overrun alert | Nested `alt` branch, `RegistrationResult(status="Success", error=None, alert="Overrun")` | `RegistrationResult` containing `status="Success"` and `alert="Overrun"` | Implements Business Rule BR-02 (non-blocking registration with alert, **Section 3.4**) |
 | **Alternative flow:** Expense remains within budget limit (no overrun) | `BudgetLimitStatus(is_overrun=False, alert=None)`, `RegistrationResult(status="Success", error=None, alert=None)` | Success confirmation payload with empty alert | **Alternative flow** in **REQ-02** (§4.3) and **Acceptance Criteria** (§4.2 Scenario 1) |
 | **Alternative flow / Edge case:** Category has no budget limit defined | `BudgetLimitStatus(is_overrun=False, alert=None)`, `RegistrationResult(status="Success", error=None, alert=None)` | Success confirmation payload without budget comparison | **Exception flow** in **REQ-02** (*Category without budget limit*) |
@@ -337,7 +339,7 @@ Each rule is enforced in the component that owns the data (Section 2.3). When th
 | **Input** (parameters and types) | `expense: Expense`, **containing**: `user_id: UUID`, `amount_cop: Decimal`, `date: Date`, `paymethod_id: UUID`, `category_id: UUID` (whose `Category.type` provides the expense type: `Need`, `Want`, or `Saving/Debt`). |
 | **Output** (successful result and data structure) | Returns a `RegistrationResult` containing `status: Success | Rejected | Failed`, `error: String | None`, and `alert: "Overrun" | None`. |
 | **Preconditions** (what the caller must satisfy before invoking) | The caller must provide an `Expense` object containing all required fields. `amount_cop` must be greater than zero, `date` must be valid, and both `paymethod_id` and `category_id` must exist, belong to `user_id`, and be active (`is_active = true`). |
-| **Postconditions** (what is guaranteed on successful completion) | The expense is stored in the financial registry with `record_state = "Active"` and audit timestamps (`created_at`, `updated_at`). The system checks the expense against the applicable category budget and returns the appropriate alert. An expense exceeding the budget is still registered successfully; the alert informs the user without blocking the transaction. |
+| **Postconditions** (what is guaranteed on successful completion) | The expense is stored in the financial registry with `record_state = "Active"`. Its audit timestamps (`created_at`, `updated_at`) are assigned by the database, not by `RegisterExpense`. The system checks the expense against the category budget of the month given by the expense `date` and returns the appropriate alert. An expense exceeding the budget is still registered successfully; the alert informs the user without blocking the transaction. |
 | **Failure outcomes** (each failure, and what state is left after it) | Invalid data: Returns `status: Rejected` and `error: "InvalidData"`. The expense is not stored. Persistence failure: Returns `status: Failed` and `error: "StorageError"`. The expense must not remain partially or inconsistently stored. In both cases, the system communicates the failure to the interface and leaves existing financial records unchanged. |
 | **Invariants and side effects** (what must stay true, what may change) | Existing financial records must remain consistent, and an expense must not be duplicated or partially saved. A successful registration creates a new expense record and may trigger an overspending alert. Exceeding the budget does not invalidate the expense or prevent its registration. |
 
@@ -362,6 +364,8 @@ Each rule is enforced in the component that owns the data (Section 2.3). When th
 | Every entity or document type is reflected in the class diagrams, or the reason it is not is stated | `Budget`, `CategoryBudget`, `Category`, `Expense`, and `Income` are explicitly modeled in Deliverable 1 class diagrams. `USER` and `PAYMETHOD` are persisted in the ER data model (`User Management` and `Account & Payment Method Manager`) and referenced via `user_id` and `paymethod_id` FKs in `Expense`, `Income`, and `Budget`. |
 | Every persisted information element has exactly one authoritative owner | Responsibility for maintaining information is distributed according to Section 2.3: `Transaction Management` owns `EXPENSE` and `INCOME`; `Budget Management` owns `BUDGET`, `CATEGORY_BUDGET`, and `CATEGORY`; `Account & Payment Method Manager` owns `PAYMETHOD`; `User Management` owns `USER`. |
 | The contract agrees with the sequence diagram and with the data model (same behavior in all three views) | The `register_expense(expense)` contract aligns with diagram 1.2 and the ER model: it validates required fields (`amount_cop > 0`, valid `category_id` and `paymethod_id`), persists via `Finance Repository`, and verifies category limits via `Balance Manager` (`BR-02`), returning `RegistrationResult`. All identifiers, monetary types (`Decimal`/`numeric`), and naming conventions (`snake_case` methods, `PascalCase` classes) are standardized across Deliverable 1 and Deliverable 2. |
+| Added the expense `date` to `BalanceManager.verify_category_limit(user_id, category_id, amount_cop, date)` | — (Deliverable 2 §1.2 only) | The date selects the budget month and the period to sum; without it the Balance Manager could compare an expense against the wrong month. |
+| Audit timestamps (`created_at`, `updated_at`) are assigned by the database, not by the action classes | §3.4 (step 5 of `register_expense`) | Single source of truth for timestamps; matches the `Finance Repository` contract. |
 
 ### Changes to Deliverable 1 (30/11/2026)
 
