@@ -1,0 +1,114 @@
+Guia-sugerida
+Guía de cambios — Entregables de diseño 01 y 02
+Nov 30, 2026 · @Tovar GOAT
+Qué hay que hacer
+Hay que actualizar docs/design/01_Architectural_and_Detailed_Design.md y docs/design/02_Interaction_and_Data_Design.md con las decisiones que tomó el equipo el 30/11/2026 al definir el contrato de los repositories. Las decisiones y su justificación están en la sección "Decisiones del equipo" del documento Contrato de repositories — Backend FastAPI.
+Hay dos formas de aplicarlas:
+1.  Reemplazar los archivos. Samuel tiene las versiones ya actualizadas de los dos .md. Pídeselas, reemplaza los archivos del repo y revisa el diff con esta guía.
+2.  Editar a mano. Aplica los cambios de las dos secciones siguientes, uno por uno.
+En los dos casos, al final hay que regenerar dos imágenes y pasar la lista de verificación (última sección).
+Resumen de las decisiones que más cambian el diseño:
+• Los montos de dinero son Decimal en el código y NUMERIC(14, 2) en PostgreSQL. Ya no se usa Integer ni Double.
+• Todos los nombres de clases y operaciones van en inglés.
+• Las categorías y los métodos de pago no se borran: se desactivan con is_active = false. Los gastos anteriores conservan su categoría y su método de pago.
+• Los ingresos devuelven RegistrationResult, igual que los gastos.
+• El gasto no guarda el tipo (Need/Want/Saving/Debt): lo toma de su categoría.
+Cambios en el entregable 01
+Sección
+Antes
+Después
+3.2 — diagrama Transaction & Movement Manager
+Expense.amountCOP: Integer e Income.amountCOP: Integer
+amountCOP: Decimal en las dos clases
+3.2 — mismo diagrama
+registerIncome, programIncome, modifyIncome y removeIncome devuelven status:ENUM[ValueError,RuntimeError,Success]
+Devuelven status:ENUM[Success, Rejected, Failed], error:String/None
+3.2 — mismo diagrama
+Etiqueta ModifyIncome --> Income : modifica
+: modify
+3.2 — diagrama Budget Manager
+Double en addOrUpdateCategoryLimit, getTotalBudgeted y los tres miembros de CategoryBudget
+Decimal en los cinco lugares
+3.2 — mismo diagrama
+Category con isCustom
+Agregar -isActive: Boolean debajo de isCustom
+3.2 — mismo diagrama
+CategoryBudget --> "1" Categoria : references
+Category (la clase Categoria no existe y Mermaid crea una caja suelta)
+3.3 — fila Category (Transaction & Movement Management)
+"Represents the category used to classify expenses."
+Agregar que es la misma entidad que administra Budget Manager y que el tipo del gasto se lee de category.type
+3.3 — fila Categoria (Budget Manager)
+Nombre Categoria
+Category, y mencionar isActive y que las categorías por defecto se copian a cada usuario al registrarse con isCustom = false
+3.3 — fila RemoveCategory
+"executing the removal of a custom category"
+Borrado lógico: pone isActive = false; no se ofrece en gastos ni presupuestos futuros y los gastos anteriores la conservan
+3.4 — pseudocódigo
+RegistrarGasto(gasto:Gasto): Boolean, gasto.estado, gasto.fechaCreacion, gasto.monto, gasto.categoria
+RegisterExpense.registerExpense(expense:Expense): RegistrationResult, expense.recordState, expense.creationDate, expense.amountCOP, expense.category
+5 — Decision B
+RegistroGastos, ModificacionGastos, EliminarGastos, RegistrarIngreso, ProgramarIngreso, ModificarIngreso, EliminarIngreso, Gasto, Ingreso, GestionGastos, GestionIngreso
+RegisterExpense, ModifyExpense, RemoveExpense, RegisterIncome, ProgramIncome, ModifyIncome, RemoveIncome, Expense, Income, ExpenseManager, IncomeManager. Agregar que todas las clases de acción devuelven RegistrationResult
+6 — trazabilidad, filas REQ-02 y REQ-03
+Nombres de clases en español
+Los mismos nombres en inglés de la fila anterior
+Cambios en el entregable 02
+Sección
+Antes
+Después
+1.1 — diagrama de secuencia
+BS->>DB: define_budget(budget_instance) y DB-->>BS: success
+define_budget(budget_instance, allocations) y DB-->>BS: category_budgets
+1.1 — mismo diagrama
+BS->>Repo: save(budget_instance)
+BS->>Repo: save_all([budget_instance, *category_budgets])
+1.1 — tabla, pasos 4 y 5 y flujo de excepción
+Pasos con define_budget(budget_instance) y save(budget_instance)
+Mismos mensajes que el diagrama. El paso 5 guarda el presupuesto con sus asignaciones en un solo flush (BR-01). El RuntimeError también cubre un error de almacenamiento
+1.2 — tabla
+submitExpense envía expenseType; nombres RegistroGastos.RegistrarGasto(gasto) y citas en español
+Sin expenseType (el tipo sale de la categoría); RegisterExpense.registerExpense(expense); citas traducidas al inglés
+2.2 — bajo la imagen del ER
+—
+Nota: la imagen está pendiente de actualizar y manda la tabla. Todos los montos son NUMERIC(14, 2)
+2.2 — tabla de entidades
+Restricciones incompletas
+BUDGET: CHECK (currency = 'COP') y UNIQUE (user_id, month, year). CATEGORY: user_id, columnas is_custom e is_active, índice parcial UNIQUE (user_id, name) WHERE is_active. CATEGORY_BUDGET: NUMERIC(14, 2) y UNIQUE (budget_id, category_id). PAYMETHOD: UNIQUE (user_id, name), se desactiva y no se borra. EXPENSE: NUMERIC(14, 2), > 0, sin columna de tipo. INCOME: NUMERIC(14, 2), > 0, CHECK (record_state <> 'Received' OR actual_date IS NOT NULL)
+2.4 — fila REQ-01 y fila BR-03
+Marcas "(proposed)"
+Quitar las marcas: las restricciones ya están decididas
+2.4 — fila BR-04
+Solo la unicidad del nombre
+Agregar: categorías por defecto copiadas con is_custom = false, RemoveCategory solo borra las propias y lo hace con is_active = false, e índice único parcial
+2.4 — fila REQ-11
+EliminarGastos / EliminarIngreso
+RemoveExpense / RemoveIncome. Agregar que categorías y métodos de pago se desactivan, nunca se borran
+2.4 — fila nueva después de BR-03
+—
+"The amount of an income is greater than zero": RegisterIncome/ProgramIncome devuelven Rejected y la BD tiene CHECK (amount_cop > 0)
+2.4 — resto de filas
+RegistroGastos, ProgramarIngreso, RegistrarIngreso
+RegisterExpense, ProgramIncome, RegisterIncome
+3 — contrato recordExpense
+El input incluye expenseType; la precondición exige el tipo
+Sin expenseType: el tipo se lee de la categoría. La categoría debe existir, ser del usuario y estar activa
+4 — tabla de consistencia
+Nombres en español y la nota "expenseType must be verified"
+Nombres en inglés. La nota se reemplaza por: se quitó expenseType y se unificaron los nombres
+4 — subsección nueva al final
+—
+"Changes to Deliverable 1 (30/11/2026)": una tabla con las 6 decisiones que cambiaron el 01 y las secciones que tocaron. La plantilla pide registrar aquí los cambios al 01
+5 — Open Questions
+Tres preguntas sin respuesta
+Tabla "Resolved" con las tres respuestas (categoría: borrado lógico; ingreso > 0: sí; método de pago: se desactiva). Queda abierta: cómo se borra una cuenta de usuario
+Imágenes y verificación final
+Dos imágenes no se pueden editar como texto y hay que regenerarlas con la herramienta en que se hicieron:
+[ ] 02_data_model.jpg (ER): montos como NUMERIC(14, 2), columnas is_custom e is_active en CATEGORY, y las restricciones nuevas de la sección 2.2. Cuando esté lista, quitar la nota "The image is pending an update" de la sección 2.2
+[ ] images/sequence_diagram_expenses.png (02 §1.2): quitar expenseType y pasar a inglés cualquier nombre en español
+Antes de hacer commit:
+[ ] Buscar en los dos archivos Gasto, Ingreso, Categoria, Registro, Eliminar, Programar, Double e Integer. No debe quedar ninguno, salvo en citas textuales de los requisitos
+[ ] Abrir los dos archivos en GitHub y comprobar que se ven los tres diagramas Mermaid editados (los dos de clases del 01 y el de secuencia 1.1 del 02)
+[ ] Confirmar que la sección 4 del 02 tiene la tabla "Changes to Deliverable 1"
+[ ] Actualizar la fecha de los dos documentos
+[ ] Mensaje de commit sugerido: docs(design): apply 30/11 repository contract decisions to deliverables 01 and 02

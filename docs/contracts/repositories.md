@@ -1,82 +1,105 @@
-# Repositories UN-Budget — métodos
+# UN-Budget Repositories — Method & Data Contracts
 
-`repo = FinancialRegistryRepository(session)` · `users = UserRepository(session)` · ids `UUID` · montos `Decimal` (COP)
+`repo = FinancialRegistryRepository(session)` · `users = UserRepository(session)` · IDs: `UUID` · Monetary amounts: `Decimal` (`NUMERIC(14, 2)` in COP) · Naming: `snake_case` methods/attributes, `PascalCase` classes (`docs/decisions/naming_convention.md`).
 
-## UserRepository
+---
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `user_id` | `User \| None` |
-| `get_by_email` | `email` | `User \| None` |
-| `exists_by_email` | `email` | `bool` |
-| `save` | `user` | `User` |
+## `UserRepository` (`User Repository`)
 
-## FinancialRegistryRepository
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `user_id: UUID` | `User \| None` |
+| `get_by_email` | `email: str` | `User \| None` |
+| `exists_by_email` | `email: str` | `bool` |
+| `save` | `user: User` | `User` |
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `save` | `entity` | la misma entidad |
-| `save_all` | `entities` | `list` |
+---
 
-### `repo.budgets`
+## `FinancialRegistryRepository` (`Finance Repository`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `budget_id, user_id, *, with_allocations=False` | `Budget \| None` |
-| `get_by_period` | `user_id, month, year` | `Budget \| None` |
-| `list_by_user` | `user_id, *, year=None` | `list[Budget]` |
-| `delete` | `budget` | `None` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `save` | `entity: T` | `T` (the persisted entity) |
+| `save_all` | `entities: Sequence[T]` | `list[T]` |
 
-### `repo.category_budgets`
+### `repo.budgets` (used by `BudgetService`, `DefineBudget`, `ModifyBudget`, `RemoveBudget`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_budget_and_category` | `budget_id, category_id` | `CategoryBudget \| None` |
-| `list_by_budget` | `budget_id` | `list[CategoryBudget]` |
-| `sum_allocated` | `budget_id` | `Decimal` |
-| `delete` | `category_budget` | `None` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `budget_id: UUID, user_id: UUID, *, with_allocations: bool = False` | `Budget \| None` |
+| `get_by_period` | `user_id: UUID, month: int, year: int` | `Budget \| None` |
+| `list_by_user` | `user_id: UUID, *, year: int \| None = None` | `list[Budget]` |
+| `delete` | `budget: Budget` | `None` |
 
-### `repo.categories`
+### `repo.category_budgets` (used by `BudgetService`, `DefineBudget`, `ModifyBudget`, `BalanceManager`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `category_id, user_id` | `Category \| None` |
-| `get_by_name` | `user_id, name` | `Category \| None` |
-| `list_by_user` | `user_id, *, type=None, only_active=True` | `list[Category]` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_budget_and_category` | `budget_id: UUID, category_id: UUID` | `CategoryBudget \| None` |
+| `list_by_budget` | `budget_id: UUID` | `list[CategoryBudget]` |
+| `sum_allocated` | `budget_id: UUID` | `Decimal` |
+| `delete` | `category_budget: CategoryBudget` | `None` |
 
-### `repo.paymethods`
+### `repo.categories` (used by `BudgetRegister`, `AddCategory`, `ModifyCategory`, `RemoveCategory`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `paymethod_id, user_id` | `PayMethod \| None` |
-| `get_by_name` | `user_id, name` | `PayMethod \| None` |
-| `list_by_user` | `user_id, *, only_active=True, type=None` | `list[PayMethod]` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `category_id: UUID, user_id: UUID` | `Category \| None` |
+| `get_by_name` | `user_id: UUID, name: str` | `Category \| None` |
+| `list_by_user` | `user_id: UUID, *, category_type: CategoryType \| None = None, only_active: bool = True` | `list[Category]` |
 
-### `repo.expenses`
+### `repo.paymethods` (used by `Account & Payment Method Manager`, `RegisterExpense`, `ModifyExpense`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `expense_id, user_id` | `Expense \| None` |
-| `list_by_user` | `user_id, filters: ExpenseFilters, *, limit=50, offset=0` | `list[Expense]` |
-| `count_by_user` | `user_id, filters: ExpenseFilters` | `int` |
-| `sum_for_category` | `user_id, category_id, date_from, date_to` | `Decimal` |
-| `sum_by_category` | `user_id, date_from, date_to` | `list[CategoryTotal]` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `paymethod_id: UUID, user_id: UUID` | `PayMethod \| None` |
+| `get_by_name` | `user_id: UUID, name: str` | `PayMethod \| None` |
+| `list_by_user` | `user_id: UUID, *, only_active: bool = True, paymethod_type: PayMethodType \| None = None` | `list[PayMethod]` |
 
-### `repo.incomes`
+### `repo.expenses` (used by `RegisterExpense`, `ModifyExpense`, `RemoveExpense`, `BalanceManager`)
 
-| Método | Parámetros | Retorna |
-| --- | --- | --- |
-| `get_by_id` | `income_id, user_id` | `Income \| None` |
-| `list_by_user` | `user_id, filters: IncomeFilters, *, limit=50, offset=0` | `list[Income]` |
-| `count_by_user` | `user_id, filters: IncomeFilters` | `int` |
-| `sum_received` | `user_id, date_from, date_to` | `Decimal` |
-| `sum_scheduled` | `user_id, date_from, date_to` | `Decimal` |
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `expense_id: UUID, user_id: UUID` | `Expense \| None` |
+| `list_by_user` | `user_id: UUID, filters: ExpenseFilters, *, limit: int = 50, offset: int = 0` | `list[Expense]` |
+| `count_by_user` | `user_id: UUID, filters: ExpenseFilters` | `int` |
+| `sum_for_category` | `user_id: UUID, category_id: UUID, date_from: date, date_to: date` | `Decimal` |
+| `sum_by_category` | `user_id: UUID, date_from: date, date_to: date` | `list[CategoryTotal]` |
 
-## Reglas para consumir
+### `repo.incomes` (used by `RegisterIncome`, `ProgramIncome`, `ModifyIncome`, `RemoveIncome`, `BalanceManager`)
 
-1. **Sin commit:** los métodos solo hacen `flush`. El commit o rollback lo hace `get_db` al final del request; usen siempre esa dependencia.
-2. **No encontrado = `None`:** los `get_*` no lanzan excepción. Comprueben el `None` y decidan si es un 404.
-3. **Excepciones de `save`/`save_all`:** `DuplicateError`, `ConstraintViolationError` y `ReferenceNotFoundError` → `Rejected` / `InvalidData`; `StorageError` → `Failed` / `StorageError`.
-4. **Borrar = cambiar estado y `save`:** gastos e ingresos → `record_state = Deleted`; categorías y métodos de pago → `is_active = False`. Solo `budgets` y `category_budgets` tienen `delete`.
-5. **Siempre pasen el `user_id` autenticado:** los métodos filtran por él; con otro id devuelven `None` o una lista vacía.
-6. **Las listas y sumas excluyen lo borrado por defecto:** las sumas de gastos cuentan solo `Active` y las de ingresos solo `Received` (`sum_received`) o `Scheduled` (`sum_scheduled`).
+| Method | Parameters | Returns |
+| :--- | :--- | :--- |
+| `get_by_id` | `income_id: UUID, user_id: UUID` | `Income \| None` |
+| `list_by_user` | `user_id: UUID, filters: IncomeFilters, *, limit: int = 50, offset: int = 0` | `list[Income]` |
+| `count_by_user` | `user_id: UUID, filters: IncomeFilters` | `int` |
+| `sum_received` | `user_id: UUID, date_from: date, date_to: date` | `Decimal` |
+| `sum_scheduled` | `user_id: UUID, date_from: date, date_to: date` | `Decimal` |
+
+---
+
+## Auxiliary Contract Types (Aligned with Deliverables 01 & 02)
+
+* **Enums (`db_diagram.md` & Deliverable 02 §2.2):**
+  * `CategoryType`: `"Need" | "Want" | "Saving/Debt"`
+  * `PayMethodType`: `"Bank" | "Cash" | "Digital Wallet"`
+  * `ExpenseState`: `"Active" | "Deleted"`
+  * `IncomeState`: `"Scheduled" | "Received" | "Deleted"`
+* **Filter & Summary DTOs:**
+  * `ExpenseFilters`: `date_from: date | None`, `date_to: date | None`, `category_id: UUID | None`, `paymethod_id: UUID | None`, `record_state: ExpenseState = "Active"`
+  * `IncomeFilters`: `date_from: date | None`, `date_to: date | None`, `record_state: IncomeState | None` (excludes `"Deleted"` by default)
+  * `CategoryTotal`: `category_id: UUID`, `category_name: str`, `category_type: CategoryType`, `total_amount_cop: Decimal`
+* **Service Action Outputs (`Deliverable 01 §3.2 & §3.4`, `Deliverable 02 §1.2 & §3`):**
+  * `RegistrationResult`: `status: "Success" | "Rejected" | "Failed"`, `error: str | None`, `alert: str | None` (`"Overrun"` when `BalanceManager.verify_category_limit` detects an overrun)
+  * `BudgetLimitStatus`: `is_overrun: bool`, `alert: str | None` (`"Overrun"` or `None`)
+
+---
+
+## Consumption Rules
+
+1. **No direct commits in repositories:** Repository methods only execute `session.flush()`. Commit or rollback is handled by `get_db` at the end of the FastAPI request; always use that dependency.
+2. **Not found returns `None`:** All `get_*` methods return `None` instead of raising an exception. Services/endpoints check for `None` and map to `404` or `RegistrationResult(status="Rejected", error="InvalidData", alert=None)`.
+3. **Exception mapping for `save` / `save_all`:** `DuplicateError`, `ConstraintViolationError`, and `ReferenceNotFoundError` map to `RegistrationResult(status="Rejected", error="InvalidData", alert=None)`; `StorageError` maps to `RegistrationResult(status="Failed", error="StorageError", alert=None)` (or `RuntimeError` in `BudgetService.define_monthly_budget`).
+4. **Soft delete via state update + `save`:** `Expense` and `Income` use `record_state = "Deleted"`; `Category` and `PayMethod` use `is_active = False`. Only `budgets` and `category_budgets` expose `delete`.
+5. **Always pass the authenticated `user_id`:** Every query filters by `user_id`; passing another user's ID returns `None` or an empty list (`Need-01`).
+6. **Lists and sums exclude deleted records by default:** Expense sums count only `record_state = "Active"`, and income sums count only `record_state = "Received"` (`sum_received`) or `record_state = "Scheduled"` (`sum_scheduled`).

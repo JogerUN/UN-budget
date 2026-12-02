@@ -1,6 +1,6 @@
+# UN-Budget — Entity-Relationship Diagram
 
-ddddddddddddddddd
-``` mermaid
+```mermaid
 erDiagram
     USER ||--o{ BUDGET : defines
     USER ||--o{ CATEGORY : creates
@@ -9,7 +9,7 @@ erDiagram
     USER ||--o{ EXPENSE : logs
 
     BUDGET ||--|{ CATEGORY_BUDGET : contains
-    CATEGORY ||--o{ CATEGORY_BUDGET : allocated
+    CATEGORY ||--o{ CATEGORY_BUDGET : allocated_in
     CATEGORY ||--o{ EXPENSE : classifies
     PAYMETHOD ||--o{ EXPENSE : funds
 
@@ -24,24 +24,25 @@ erDiagram
 
     BUDGET {
         uuid id PK
-        uuid user_id FK
+        uuid user_id FK "UK (user_id, month, year)"
         int month
         int year
-        string currency
+        string currency "CHECK (currency = 'COP')"
         timestamp created_at
     }
 
     CATEGORY {
         uuid id PK
-        uuid user_id FK "nullable for system defaults"
+        uuid user_id FK "NOT NULL; partial UK (user_id, name) WHERE is_active"
         string name
-        enum type "Need, Want, Savings/Debt"
+        enum type "Need, Want, Saving/Debt"
         boolean is_custom
+        boolean is_active
     }
 
     PAYMETHOD {
         uuid id PK
-        uuid user_id FK
+        uuid user_id FK "UK (user_id, name)"
         string name
         enum type "Bank, Cash, Digital Wallet"
         boolean is_active
@@ -49,9 +50,9 @@ erDiagram
 
     CATEGORY_BUDGET {
         uuid id PK
-        uuid budget_id FK
+        uuid budget_id FK "UK (budget_id, category_id)"
         uuid category_id FK
-        numeric allocated_amount
+        numeric allocated_amount "NUMERIC(14, 2) CHECK (>= 0)"
     }
 
     EXPENSE {
@@ -59,9 +60,9 @@ erDiagram
         uuid user_id FK
         uuid category_id FK
         uuid paymethod_id FK
-        numeric amount_cop
+        numeric amount_cop "NUMERIC(14, 2) CHECK (> 0)"
         date date
-        enum record_state "Active, Cancelled"
+        enum record_state "Active, Deleted"
         timestamp created_at
         timestamp updated_at
     }
@@ -70,13 +71,11 @@ erDiagram
         uuid id PK
         uuid user_id FK
         string source
-        numeric amount_cop
+        numeric amount_cop "NUMERIC(14, 2) CHECK (> 0)"
         date expected_date
-        date actual_date
-        enum record_state "Expected, Received, Cancelled"
+        date actual_date "nullable"
+        enum record_state "Scheduled, Received, Deleted"
         timestamp created_at
         timestamp updated_at
     }
 ```
-
-dddddddddddddddddddddddd
