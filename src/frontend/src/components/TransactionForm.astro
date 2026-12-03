@@ -1,0 +1,103 @@
+---
+// src/frontend/src/components/TransactionForm.astro
+---
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+    <h2 class="h5 fw-bold mb-0">Registrar Movimiento</h2>
+    <span class="badge bg-light text-dark border">Moneda: COP</span>
+  </div>
+
+  <div class="card-body p-4">
+    <!-- Alerta de Sobrecosto (RN-02: advierte sin bloquear) -->
+    <div id="overrun-alert" class="alert alert-warning d-none" role="alert">
+      <div class="d-flex align-items-start">
+        <div class="flex-grow-1">
+          <strong class="d-block">Advertencia de Presupuesto</strong>
+          <small id="overrun-alert-text">Has superado el límite asignado para esta categoría.</small>
+        </div>
+        <button type="button" class="btn-close btn-sm" aria-label="Cerrar" id="btn-close-overrun"></button>
+      </div>
+    </div>
+
+    <!-- Alerta de Error de Validación o Red -->
+    <div id="form-error-alert" class="alert alert-danger d-none py-2 small" role="alert"></div>
+
+    <form id="transaction-form" novalidate>
+      <!-- Tipo de Transacción: Gasto vs Ingreso -->
+      <div class="mb-3">
+        <label class="form-label fw-semibold small text-uppercase text-muted">Tipo de Movimiento</label>
+        <div class="btn-group w-100" role="group" aria-label="Tipo de transacción">
+          <input type="radio" class="btn-check" name="tx-type" id="type-expense" value="expense" checked />
+          <label class="btn btn-outline-danger fw-semibold" for="type-expense">Gasto</label>
+
+          <input type="radio" class="btn-check" name="tx-type" id="type-income" value="income" />
+          <label class="btn btn-outline-success fw-semibold" for="type-income">Ingreso</label>
+        </div>
+      </div>
+
+      <!-- Monto en COP -->
+      <div class="mb-3">
+        <label for="tx-amount" class="form-label fw-semibold">Monto (COP) <span class="text-danger">*</span></label>
+        <div class="input-group">
+          <span class="input-group-text">$</span>
+          <input
+            type="number"
+            class="form-control"
+            id="tx-amount"
+            name="amount_cop"
+            placeholder="Ej. 45000"
+            min="1"
+            step="1"
+            required
+          />
+          <span class="input-group-text">COP</span>
+        </div>
+        <div class="form-text">Ingresa valores enteros sin puntos ni comas.</div>
+      </div>
+
+      <!-- Fecha -->
+      <div class="mb-3">
+        <label for="tx-date" class="form-label fw-semibold">Fecha <span class="text-danger">*</span></label>
+        <input type="date" class="form-control" id="tx-date" name="date" required />
+      </div>
+
+      <!-- Categoría -->
+      <div class="mb-3">
+        <label for="tx-category" class="form-label fw-semibold">Categoría <span class="text-danger">*</span></label>
+        <select class="form-select" id="tx-category" name="category_id" required>
+          <option value="" selected disabled>Cargando categorías...</option>
+        </select>
+      </div>
+
+      <!-- Método de Pago / Cuenta -->
+      <div class="mb-3">
+        <label for="tx-paymethod" class="form-label fw-semibold">Cuenta o Medio de Pago <span class="text-danger">*</span></label>
+        <select class="form-select" id="tx-paymethod" name="paymethod_id" required>
+          <option value="" selected disabled>Cargando medios de pago...</option>
+        </select>
+      </div>
+
+      <!-- Descripción opcional -->
+      <div class="mb-4">
+        <label for="tx-description" class="form-label fw-semibold">Descripción <span class="text-muted fw-normal">(opcional)</span></label>
+        <input
+          type="text"
+          class="form-control"
+          id="tx-description"
+          name="description"
+          maxlength="120"
+          placeholder="Ej. Mercado semanal, pago de nómina..."
+        />
+      </div>
+
+      <!-- Botón Guardar -->
+      <div class="d-grid">
+        <button type="submit" id="btn-submit-tx" class="btn btn-primary fw-semibold">
+          <span id="submit-spinner" class="spinner-border spinner-border-sm me-2 d-none" aria-hidden="true"></span>
+          <span id="submit-btn-text">Guardar Movimiento</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
