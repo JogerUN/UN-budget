@@ -20,7 +20,7 @@ HOW TO USE THIS TEMPLATE
 
 | | |
 | --- | --- |
-| **Team** | UN-budget | Grupo 5 - Ingesoft I |
+| **Team** | UN-budget / Grupo 5 - Ingesoft I|  
 | **Members** | David Esteban Sainea Rubio, sabenitez, Kevin Florez, Miguel Angel Guativa Archila, Joger Ivan Munoz Duenas |
 | **Status** | Approved |
 | **Date** | 19/10/2026 October 19th, 2026 |
@@ -54,12 +54,80 @@ HOW TO USE THIS TEMPLATE
 
 ### 2.2 Components, Responsibilities & Capabilities
 
-![Component Diagram](./Component_Diagram.jpg)
+![Component Diagram](./images/Component_Diagram.jpg)
+
+```mermaid
+flowchart TB
+    User(["End User"])
+
+    %% PRESENTATION LAYER
+    subgraph Presentation["1. PRESENTATION LAYER — Astro + Bootstrap"]
+        direction LR
+        WebApp["Web App"]
+        DashboardUI["Dashboard UI"]
+    end
+
+    %% BUSINESS LOGIC LAYER
+    subgraph Logic["2. BUSINESS LOGIC LAYER — FastAPI"]
+        direction TB
+
+        subgraph Core["Management Modules"]
+            direction LR
+            UserMgmt["User Management"]
+            BudgetMgmt["Budget Management"]
+            PaymethodMgmt["Account & Payment Method Manager"]
+            TxMgmt["Transaction Management"]
+        end
+
+        BalanceMgr["Balance Manager (ADR-0006)"]
+
+        %% Internal business dependencies
+        TxMgmt -.->|"get_categories(user_id)"| BudgetMgmt
+        TxMgmt -.->|"validate_paymethod(user_id, paymethod_id)"| PaymethodMgmt
+        TxMgmt -.->|"verify_category_limit(user_id, category_id, amount_cop, date)"| BalanceMgr
+    end
+
+    %% DATA ACCESS LAYER
+    subgraph Data["3. DATA ACCESS LAYER — PostgreSQL"]
+        direction LR
+        UserRepo[("User Repository")]
+        FinanceRepo[("Finance Repository")]
+    end
+
+    %% USER INTERACTIONS
+    User --> WebApp
+    User --> DashboardUI
+
+    %% PRESENTATION TO BUSINESS LOGIC
+    WebApp --> UserMgmt
+    WebApp --> BudgetMgmt
+    WebApp --> PaymethodMgmt
+    WebApp --> TxMgmt
+    DashboardUI --> BalanceMgr
+
+    %% BUSINESS LOGIC TO DATA ACCESS
+    UserMgmt --> UserRepo
+    BudgetMgmt --> FinanceRepo
+    PaymethodMgmt --> FinanceRepo
+    TxMgmt --> FinanceRepo
+    BalanceMgr --> FinanceRepo
+
+    %% STYLING
+    classDef presentation fill:#DCEBFA,stroke:#3976B9,color:#163A5C,stroke-width:1.5px
+    classDef business fill:#E2F2E8,stroke:#39865A,color:#174D30,stroke-width:1.5px
+    classDef balance fill:#FFF0D5,stroke:#C58A25,color:#704A0A,stroke-width:2px
+    classDef data fill:#EAE2F5,stroke:#7955A3,color:#422D61,stroke-width:1.5px
+
+    class WebApp,DashboardUI presentation
+    class UserMgmt,BudgetMgmt,PaymethodMgmt,TxMgmt business
+    class BalanceMgr balance
+    class UserRepo,FinanceRepo data
+```
 
 | Component | Main Responsibility | Requirements / Use Cases Supported | Provided Capabilities | Required Capabilities | Main Dependencies |
 | --- | --- | --- | --- | --- | --- |
 | Web App | Provides the responsive interface for the user to input financial data from a mobile device or PC. | REQ-01, REQ-02, REQ-03, REQ-04, REQ-05, REQ-07, REQ-08 | User management, transaction registration, and budget configuration interface | UI-to-Logic integration services | Logic Layer |
-| Dashboard UI | Presents the interactive visual panel and visually notifies about cost overruns. | REQ, 04 REQ-06 | Comparative budget, balances, and trend visualization interface | Metrics & historical data analysis services | Logic Layer |
+| Dashboard UI | Presents the interactive visual panel and visually notifies about cost overruns. | REQ-04, REQ-06 | Comparative budget, balances, and trend visualization interface | Metrics & historical data analysis services | Logic Layer |
 | Balance Manager | Cross-references actual data against the budget to calculate deviations and alerts. | REQ-04, REQ-06 | Budget execution calculation and alerts on overruns | Logic-to-Data integration services | Data Layer |
 | User Management | Manages user identity to ensure everyone sees only their own finances. | Need-01 | User registration, authentication, and profile updates | Logic-to-Data integration services | Data Layer |
 | Budget Management | Applies the rules to create, edit categories, and set monetary limits. | REQ-01, REQ-07 | Creation, categorization, and modification of monthly budgets | Logic-to-Data integration services | Data Layer |
@@ -76,249 +144,279 @@ Each component is designed to fulfill the established requirements by clearly de
 
 | Component | Why it was selected (risk, complexity, centrality to the drivers) |
 | --- | --- |
-| **Transaction & Movement Management** | This component is central to the financial integrity of the system, as it manages the creation, modification, and soft deletion of expenses and income records. It must ensure transaction consistency, preserve the history of changes, and prevent the loss of financial information. Additionally, it must handle expense classification by category and facilitate budget monitoring. It must also distinguish between expected and actual dates, allowing transactions to be scheduled and updated without compromising the reliability of the user's financial information. |
-| **Budget Manager** | Core domain logic component responsible for coordinating monthly budget planning, applying budget allocation rules in COP, and enforcing custom/preset category operations (RN-01, RN-04, RN-06). Selected due to its central role in processing domain rules and managing budget life cycles |
+| **Transaction Management** | This component is central to the financial integrity of the system, as it manages the creation, modification, and soft deletion of expenses and income records. It must ensure transaction consistency, preserve the history of changes, and prevent the loss of financial information. Additionally, it must handle expense classification by category and facilitate budget monitoring. It must also distinguish between expected and actual dates, allowing transactions to be scheduled and updated without compromising the reliability of the user's financial information. |
+| **Budget Management**  | Core domain logic component responsible for coordinating monthly budget planning, applying budget allocation rules in COP, and enforcing custom/preset category operations (BR-01, BR-04, BR-06). Selected due to its central role in processing domain rules and managing budget life cycles. |
 
 ## 3.2 Class Diagram(s)
 
-### Transaction & Movement Manager Class Diagram
+### Transaction Management Class Diagram
 
 ```mermaid
 classDiagram
     direction TB
 
+    class RegistrationResult {
+        +status: ENUM[Success, Rejected, Failed]
+        +error: String | None
+        +alert: String | None
+    }
+
     class RegisterExpense {
-        + registerExpense(expense:Expense) status:ENUM[Success, Rejected, Failed], error:String/None, alert:"Overrun"/None  
+        +register_expense(expense: Expense) RegistrationResult
     }
 
     class ModifyExpense {
-        + modifyExpense(new_expense:Expense) status:ENUM[Success, Rejected, Failed], error:String/None, alert:"Overrun"/None  
+        +modify_expense(new_expense: Expense) RegistrationResult
     }
 
     class RemoveExpense {
-        + removeExpense(expense:Expense) status:ENUM[Success, Rejected, Failed], error:String/None
+        +remove_expense(expense_id: UUID) RegistrationResult
     }
 
     class Expense {
-        +ID: Identificador_DB
-        -amountCOP: Integer
+        +id: UUID
+        -user_id: UUID
+        -category_id: UUID
+        -paymethod_id: UUID
+        -amount_cop: Decimal
         -date: Date
-        -payment_method: Paymethod
-        -category: Category
-        -status: ENUM
-        -creation_date: Date
-        -last_modified_date: Date
+        -record_state: ENUM[Active, Deleted]
+        -created_at: DateTime
+        -updated_at: DateTime
     }
 
     class Category {
-        - category: Category
+        +id: UUID
+        -user_id: UUID
+        -name: String
+        -type: ENUM[Need, Want, Saving/Debt]
+        -is_custom: Boolean
+        -is_active: Boolean
     }
 
     class RegisterIncome {
-        + registerIncome(income:Income) status:ENUM[ValueError,RuntimeError,Success]
+        +register_income(income: Income) RegistrationResult
     }
 
     class ProgramIncome {
-        + programIncome(new_date:Date) status:ENUM[ValueError,RuntimeError,Success]
+        +program_income(income: Income, expected_date: Date) RegistrationResult
     }
 
     class ModifyIncome {
-        + modifyIncome(modified_income:Income) status:ENUM[ValueError,RuntimeError,Success]
+        +modify_income(modified_income: Income) RegistrationResult
     }
 
     class RemoveIncome {
-        + removeIncome(income:Income) status:ENUM[ValueError,RuntimeError,Success]
+        +remove_income(income_id: UUID) RegistrationResult
     }
 
     class Income {
-        +ID: Identificador_DB
-        -amountCOP: Integer
-        -income_source: String
+        +id: UUID
+        -user_id: UUID
+        -source: String
+        -amount_cop: Decimal
         -expected_date: Date
-        -real_date: Date
-        -status: ENUM
-        -creation_date: Date
-        -last_modified_date: Date
+        -actual_date: Date | None
+        -record_state: ENUM[Scheduled, Received, Deleted]
+        -created_at: DateTime
+        -updated_at: DateTime
     }
 
-    RegisterExpense --> Expense : register
-    ModifyExpense --> Expense : modify
-    RemoveExpense --> Expense : soft delete
+    RegisterExpense --> Expense : registers
+    RegisterExpense ..> RegistrationResult : returns
+    ModifyExpense --> Expense : modifies
+    ModifyExpense ..> RegistrationResult : returns
+    RemoveExpense --> Expense : soft deletes
+    RemoveExpense ..> RegistrationResult : returns
 
-    Expense "*" --> "1" Category : belong to 
+    Expense "*" --> "1" Category : belongs to
 
-    RegisterIncome --> Income : register
-    ProgramIncome --> Income : program
-    ModifyIncome --> Income : modifica
-    RemoveIncome --> Income : soft delete
+    RegisterIncome --> Income : registers
+    ProgramIncome --> Income : schedules
+    ModifyIncome --> Income : modifies
+    RemoveIncome --> Income : soft deletes
 ```
 
-### Budget Manager Class Diagram
+### Budget Management Class Diagram
 
 ```mermaid
 classDiagram
     direction TB
 
     class BudgetService {
-        -budgetRepository: FinancialRegistryRepository
-        -categoryManager: CategoryManager
-        +defineMonthlyBudget(userId: String, month: Int, year: Int, allocations: Map): Budget
-        +getBudget(userId: String, month: Int, year: Int): Budget
+        -budget_repository: FinancialRegistryRepository
+        -budget_register: BudgetRegister
+        +define_monthly_budget(user_id: UUID, month: Int, year: Int, allocations: Map~UUID, Decimal~) Budget
+        +get_budget(user_id: UUID, month: Int, year: Int) Budget | None
     }
 
     class Budget {
-        -budgetId: String
-        -userId: String
+        -id: UUID
+        -user_id: UUID
         -month: Int
         -year: Int
         -currency: String
-        +addOrUpdateCategoryLimit(category: ExpenseCategory, amount: Double): Void
-        +getTotalBudgeted(): Double
+        -created_at: DateTime
+        +__init__(user_id: UUID, month: Int, year: Int, currency: String = "COP")
+        +add_or_update_category_limit(category: Category, amount: Decimal) Void
+        +get_total_budgeted() Decimal
     }
 
     class BudgetRegister {
-        -categoryRepository: FinancialRegistryRepository
-        +addExpenseCategory(userId: String, name: String, type: CategoryType): ExpenseCategory
-        +removeExpenseCategory(userId: String, categoryId: String): Boolean
-        +getCategories(userId: String): List~ExpenseCategory~
+        -category_repository: FinancialRegistryRepository
+        +add_expense_category(user_id: UUID, name: String, type: CategoryType) Category
+        +remove_expense_category(user_id: UUID, category_id: UUID) Boolean
+        +get_categories(user_id: UUID) List~Category~
     }
 
     class CategoryBudget {
-        -allocatedAmount: Double
-        +getAllocatedAmount(): Double
-        +setAllocatedAmount(amount: Double): Void
+        -id: UUID
+        -budget_id: UUID
+        -category_id: UUID
+        -allocated_amount: Decimal
+        +get_allocated_amount() Decimal
+        +set_allocated_amount(amount: Decimal) Void
     }
 
     class Category {
-        -categoryId: String
+        -id: UUID
+        -user_id: UUID
         -name: String
         -type: CategoryType
-        -isCustom: Boolean
-        +getCategoryId(): String
-        +getName(): String
-    }
-
-    class ModifyBudget {
-        +modifyBudget(budget: Budget): Boolean
-    }
-
-    class RemoveBudget {
-        +removeBudget(budgetId: String): Boolean
+        -is_custom: Boolean
+        -is_active: Boolean
+        +get_category_id() UUID
+        +get_name() String
     }
 
     class DefineBudget {
-        +defineBudget(budget: Budget): Boolean
+        +define_budget(budget: Budget, allocations: Map~UUID, Decimal~) List~CategoryBudget~
+    }
+
+    class ModifyBudget {
+        +modify_budget(budget: Budget) Boolean
+    }
+
+    class RemoveBudget {
+        +remove_budget(budget_id: UUID) Boolean
     }
 
     class AddCategory {
-        +addCategory(category: Category): Boolean
+        +add_category(category: Category) Boolean
     }
 
     class ModifyCategory {
-        +modifyCategory(category: Category): Boolean
+        +modify_category(category: Category) Boolean
     }
 
     class RemoveCategory {
-        +removeCategory(categoryId: String): Boolean
+        +remove_category(category_id: UUID) Boolean
     }
 
     BudgetService --> "0..*" Budget : manages
     BudgetService --> "1" BudgetRegister : validates categories
+    BudgetService ..> DefineBudget : delegates creation
+    BudgetService ..> ModifyBudget : delegates update
+    BudgetService ..> RemoveBudget : delegates removal
     Budget "1" *-- "1..*" CategoryBudget : contains
+    CategoryBudget --> "1" Category : references
 
-    CategoryBudget --> ModifyBudget
-    CategoryBudget --> RemoveBudget
-    CategoryBudget --> DefineBudget
-    CategoryBudget --> "1" Categoria : references
-
-    Category --> AddCategory
-    Category --> ModifyCategory
-    Category --> RemoveCategory
+    BudgetRegister ..> AddCategory : delegates creation
+    BudgetRegister ..> ModifyCategory : delegates update
+    BudgetRegister ..> RemoveCategory : delegates removal
+    AddCategory --> Category : creates
+    ModifyCategory --> Category : modifies
+    RemoveCategory --> Category : deletes
 ```
 
 ## 3.3 Class Responsibilities
 
 | Class | Component it belongs to | Responsibility | Key collaborators |
 | --- | --- | --- | --- |
-| `RegisterExpense` | Transaction & Movement Management | Validates and coordinates the registration of a new expense | `Expense`, `Category` |
-| `ModifyExpense` | Transaction & Movement Management | Coordinates modifications to the information of an existing expense | `Expense`, `Category` |
-| `RemoveExpense` | Transaction & Movement Management | Performs the soft deletion of an expense while preserving its history | `Expense` |
-| `Expense` | Transaction & Movement Management | Maintains the expense information, its status, and its audit timestamps | `Category`, WebAPI |
-| `Category` | Transaction & Movement Management | Represents the category used to classify expenses. | `Expense` |
-| `RegisterIncome` | Transaction & Movement Management | Validates and coordinates the registration of a new income record | `Income` |
-| `ProgramIncome` | Transaction & Movement Management | Sets the expected date of an income record without confusing it with its actual date | `Income` |
-| `ModifyIncome` | Transaction & Movement Management | Coordinates modifications to the information of an existing income record | `Income` |
-| `RemoveIncome` | Transaction & Movement Management | Performs the soft deletion of an income record while preserving its history | `Income` |
-| `Income` | Transaction & Movement Management | Maintains the income information, its source, expected and actual dates, status, and audit timestamps | WebAPI |
-| `BudgetService` | Budget Manager | Entry point service that coordinates monthly budget creation, delegation of category validation, and retrieval of user budgets. | `BudgetRegister`, `Budget`, `FinancialRegistryRepository` |
-| `BudgetRegister` | Budget Manager | Handles category administration, including adding, removing, and retrieving expense categories. | `FinancialRegistryRepository`, `Category` |
-| `Budget` | Budget Manager | Root domain entity representing a user's monthly budget in COP. | `CategoryBudget` |
-| `CategoryBudget` | Budget Manager | Domain entity encapsulating the monetary limit allocated to a specific category within a budget. | `Budget`, `Category`, `DefineBudget`, `ModifyBudget`, `RemoveBudget` |
-| `Categoria` | Budget Manager | Domain entity representing an expense category with name, type, and custom status. | `CategoryBudget`, `AddCategory`, `ModifyCategory`, `RemoveCategory` |
-| `DefineBudget` | Budget Manager | Action class executing the creation logic for defining a new budget allocation. | `CategoryBudget`, `Budget` |
-| `ModifyBudget` | Budget Manager | Action class executing modifications on existing budget category allocations. | `CategoryBudget`, `Budget` |
-| `RemoveBudget` | Budget Manager | Action class executing the deletion or inactivation of a budget record. | `CategoryBudget`, `Budget` |
-| `AddCategory` | Budget Manager | Action class executing the registration of a new expense category. | `Category` |
-| `ModifyCategory` | Budget Manager | Action class executing modifications to an existing expense category. | `Category` |
-| `RemoveCategory` | Budget Manager | Action class executing the removal of a custom category. | `Category` |
+| `RegistrationResult` | Transaction Management | Value object encapsulating operation outcome (`status`, `error`, `alert`) | `RegisterExpense`, `ModifyExpense`, `RemoveExpense` |
+| `RegisterExpense` | Transaction Management | Validates and coordinates the registration of a new expense and triggers overrun verification | `Expense`, `Category`, `Balance Manager`, `Finance Repository` |
+| `ModifyExpense` | Transaction Management | Coordinates modifications to the information of an existing expense | `Expense`, `Category` |
+| `RemoveExpense` | Transaction Management | Performs the soft deletion of an expense (`record_state = Deleted`) while preserving its history | `Expense` |
+| `Expense` | Transaction Management | Maintains the expense information, its state, and its audit timestamps | `Category`, `PayMethod` |
+| `Category` | Budget Management / Transaction Management | Shared entity representing the expense category (`Need`, `Want`, `Saving/Debt`) with `is_custom` and `is_active` flags. Default categories are copied per user on registration (`is_custom = false`). `Expense` derives its type from `Category.type`. | `Expense`, `CategoryBudget` |
+| `RegisterIncome` | Transaction Management | Validates and coordinates the registration of a received income record | `Income` |
+| `ProgramIncome` | Transaction Management | Sets the expected date of a scheduled income record without confusing it with its actual date | `Income` |
+| `ModifyIncome` | Transaction Management | Coordinates modifications to the information of an existing income record | `Income` |
+| `RemoveIncome` | Transaction Management | Performs the soft deletion of an income record while preserving its history | `Income` |
+| `Income` | Transaction Management | Maintains the income information, its source, expected and actual dates, state, and audit timestamps | `Finance Repository` |
+| `BudgetService` | Budget Management | Entry point service that coordinates monthly budget creation, delegation of category validation, and retrieval of user budgets | `BudgetRegister`, `Budget`, `Finance Repository` |
+| `BudgetRegister` | Budget Management | Handles category administration, including adding, removing, and retrieving expense categories | `Finance Repository`, `Category` |
+| `Budget` | Budget Management | Root domain entity representing a user's monthly budget in COP | `CategoryBudget` |
+| `CategoryBudget` | Budget Management | Domain entity encapsulating the monetary limit allocated to a specific category within a budget | `Budget`, `Category` |
+| `DefineBudget` | Budget Management | Action class executing the creation logic for defining a new budget allocation | `Budget`, `CategoryBudget` |
+| `ModifyBudget` | Budget Management | Action class executing modifications on existing budget category allocations | `Budget`, `CategoryBudget` |
+| `RemoveBudget` | Budget Management | Action class executing the deletion or inactivation of a budget record | `Budget`, `CategoryBudget` |
+| `AddCategory` | Budget Management | Action class executing the registration of a new expense category | `Category` |
+| `ModifyCategory` | Budget Management | Action class executing modifications to an existing expense category | `Category` |
+| `RemoveCategory` | Budget Management | Action class executing logical deactivation (`is_active = false`) of a custom category; hidden from future expenses/budgets while historical expenses retain it | `Category` |
 
 ---
 
 ## 3.4 Behavior of one key operation
 
 ```text
-Operation: RegistrarGasto(gasto:Gasto): Boolean -> This operation is important because the correct registration of expenses directly contributes to the financial integrity of the system.
+Operation: RegisterExpense.register_expense(expense: Expense): RegistrationResult
+-> This operation is critical because the accurate registration of expenses and non-blocking budget overrun detection directly ensure the financial integrity of the system.
 
 Behavior flow:
 
         // 1. Receive the expense information
         Receive expense
 
-        // 2. Validate the required data and the amount
-        If the required data is incomplete
-           OR the amount is invalid Then
-            Return false
+        // 2. Validate required fields and positive amount in COP
+        If any required field (user_id, category_id, paymethod_id, amount_cop, date) is missing
+           OR expense.amount_cop <= 0 Then
+            Return RegistrationResult(status="Rejected", error="InvalidData", alert=None)
         EndIf
 
-        // 3. Validate the associated category
-        If the category does not exist
-           OR is invalid Then
-            Return false
+        // 3. Validate the associated category and payment method exist, belong to the user, and are active
+        If category_id does not exist OR category.user_id != expense.user_id OR category.is_active == false Then
+            Return RegistrationResult(status="Rejected", error="InvalidData", alert=None)
+        EndIf
+        If paymethod_id does not exist OR paymethod.user_id != expense.user_id OR paymethod.is_active == false Then
+            Return RegistrationResult(status="Rejected", error="InvalidData", alert=None)
         EndIf
 
-        // 4. Assign the initial status
-        gasto.estado <- "Active"
+        // 4. Assign initial state and audit timestamps
+        expense.record_state <- "Active"
 
-        // 5. Set the audit timestamps
-        gasto.fechaCreacion <- CurrentDate()
-        gasto.fechaUltimaModificacion <- CurrentDate()
+        // 5. Persist the expense in the Finance Repository
+        Try
+            saved_expense <- FinancialRegistryRepository.save(expense)
+        Catch DuplicateError / ConstraintViolationError / ReferenceNotFoundError
+            Return RegistrationResult(status="Rejected", error="InvalidData", alert=None)
+        Catch StorageError
+            Return RegistrationResult(status="Failed", error="StorageError", alert=None)
+        EndTry
 
-        // 6. Save the expense in the system
-        If Save(gasto) = false Then
-            Notify("The registration could not be completed")
-            Return false
+        // 6. Verify category budget limit via Balance Manager (non-blocking per BR-02)
+        limit_status <- BalanceManager.verify_category_limit(
+            expense.user_id,
+            expense.category_id,
+            expense.amount_cop,
+            expense.date
+        )
+
+        // 7. Confirm successful registration with optional overrun alert
+        If limit_status.is_overrun == true Then
+            Return RegistrationResult(status="Success", error=None, alert="Overrun")
         EndIf
 
-        // 7. Check whether the budget limit is exceeded
-        If gasto.monto > availableBudget(gasto.categoria) Then
-            GenerateVisualAlert(
-                "The expense exceeds the budget allocated to its category"
-            )
-        EndIf
-
-        // 8. Confirm successful registration
-        Return true
+        Return RegistrationResult(status="Success", error=None, alert=None)
 
 Happy-path: The system registers the expense when the provided data is valid,
-preserves its information, and allows the system to issue an alert about a
-potential budget overrun without preventing the transaction.
+persists its record with audit timestamps, checks the category budget limit, and
+returns status="Success" (with alert="Overrun" if exceeded, or alert=None otherwise).
 
-Non-happy-path: If the amount is invalid, the category does not exist, or
-the storage operation fails, the expense must not be registered as a
-successful operation. The system must report the error and prevent
-duplicate or partially registered transactions.
-
-Operation: BudgetService.define_monthly_budget(user_id, month, year, allocations)
+Non-happy-path: If the amount is <= 0, required fields are missing, or the
+category is invalid, it returns status="Rejected" with error="InvalidData" without
+persisting. If database persistence fails, it returns status="Failed" with
+error="StorageError" and leaves existing records unchanged.
 ```
 
 ---
@@ -344,7 +442,7 @@ Two decisions are required: one architectural (Class 11 level) and one detailed-
 
 | **Section** | **Details** |
 | --- | --- |
-| **Context** | Under the requirements established in **REQ-06** (*Comparative Analysis and Visualization - Dashboard*), the system must provide processed financial summaries to generate and render the various dashboard charts. This information originates from the finance repository; however, the presentation layer (UI) must not perform these aggregation and calculation operations. In addition, **REQ-04** and business rule **RN-02** require detecting and warning about budget overruns without blocking valid transaction. Finally, **REQ-11** demands accounting data integrity. |
+| **Context** | Under the requirements established in **REQ-06** (*Comparative Analysis and Visualization - Dashboard*), the system must provide processed financial summaries to generate and render the various dashboard charts. This information originates from the finance repository; however, the presentation layer (UI) must not perform these aggregation and calculation operations. In addition, **REQ-04** and business rule **BR-02** require detecting and warning about budget overruns without blocking valid transaction. Finally, **REQ-11** demands accounting data integrity. |
 | **Decision** | We decided to create an isolated component **(Balance & Metrics Calculator)** responsible for retrieving raw persistent financial data from the repository, modeling it, and computing the financial metrics consumed by the dashboard. This prevents the UI from executing domain calculations and eliminates logic duplication and data inconsistencies. |
 | **Rationale** | **Consistency:** Centralizing metric calculations in a dedicated component relieves the UI of responsibilities outside its scope, establishing a single, purpose-built location to enforce calculation rules.<br><br>**Integrity and Performance:** Instead of transmitting hundreds of individual transactions to the browser, the system aggregates them on the server and returns only the consolidated values and structures needed by the charts.<br><br>**Persistence Isolation:** Schema changes or structural adjustments within the persistence engine (PostgreSQL) remain isolated in the repository and do not affect the dashboard interface. |
 | **Trade-off accepted** | **Transformation Overhead and Intermediate Latency:** An obligatory intermediate hop is introduced between the presentation layer and the repositories, requiring explicit Data Transfer Objects (DTOs) and mappers to translate transactional entities into chart-ready summaries.<br><br>**Rejected Alternative:** We rejected allowing `Dashboard UI` to query transactions directly and calculate balances within the client browser. Although that alternative would have reduced initial backend development effort, it exposed the system to calculation errors in the client. |
@@ -353,17 +451,17 @@ Two decisions are required: one architectural (Class 11 level) and one detailed-
 
 | | |
 | --- | --- |
-| **Context** | Within the `Transaction & Movement Manager` component, the system must support distinct operations for financial entries, including recording immediate expenses (**REQ-02**), logging actual incomes, and scheduling expected future incomes (**REQ-03**, **RN-03**). Each operation carries distinct validation rules, lifecycle conditions, and data integrity constraints (**REQ-11**). We needed to structure the internal classes of this component without bundling unrelated transactional behaviors into monolithic controllers |
-| **Decision** | We decompose the operation logic into granular, single-purpose action classes (`RegistroGastos`, `ModificacionGastos`, `EliminarGastos` for expenses; `RegistrarIngreso`, `ProgramarIngreso`, `ModificarIngreso`, `EliminarIngreso` for incomes), each exposing a dedicated execution method over the domain entities (`Gasto` and `Ingreso`). |
-| **Rationale** | **Cohesion & Single Responsibility:** Each class encapsulates the validation logic and business rules of exactly one operation. For example, `ProgramarIngreso` manages future dates and expected statuses independently from standard income logging, preventing regression bugs across unrelated flows.<br><br>**Fault & Change Isolation:** Modifying how expenses are updated or adding new pre-conditions to deletion does not touch or recompile the registration pipeline.<br><br>**Targeted Unit Testing:** Unit tests target individual operation classes in complete isolation with minimal fixture setup, directly verifying success/failure boolean results without initializing unneeded dependencies. |
-| **Trade-off accepted** | **Class Proliferation (Higher Artifact Count):** Splitting lifecycle operations generates seven specialized classes instead of two unified handlers, increasing boilerplate code, file count, and dependency injection wiring overhead in the application container. <br><br>**Rejected Alternative:** We rejected consolidating all expense and income methods into centralized `GestionGastos` and `GestionIngreso` classes. While grouping them into two classes required fewer files, it produced low cohesion by accumulating multiple diverging reasons to change within a single class, violating information hiding and increasing the risk that a modification to modification or deletion logic could inadvertently break the core registration flow. |
+| **Context** | Within the `Transaction Management` component, the system must support distinct operations for financial entries, including recording immediate expenses (**REQ-02**), logging actual incomes, and scheduling expected future incomes (**REQ-03**, **BR-03**). Each operation carries distinct validation rules, lifecycle conditions, and data integrity constraints (**REQ-11**). We needed to structure the internal classes of this component without bundling unrelated transactional behaviors into monolithic controllers. |
+| **Decision** | We decompose the operation logic into granular, single-purpose action classes (`RegisterExpense`, `ModifyExpense`, `RemoveExpense` for expenses; `RegisterIncome`, `ProgramIncome`, `ModifyIncome`, `RemoveIncome` for incomes), each exposing a dedicated execution method over the domain entities (`Expense` and `Income`). |
+| **Rationale** | **Cohesion & Single Responsibility:** Each class encapsulates the validation logic and business rules of exactly one operation. For example, `ProgramIncome` manages future dates and `Scheduled` states independently from standard income logging, preventing regression bugs across unrelated flows.<br><br>**Fault & Change Isolation:** Modifying how expenses are updated or adding new pre-conditions to deletion does not touch or recompile the registration pipeline.<br><br>**Targeted Unit Testing:** Unit tests target individual operation classes in complete isolation with minimal fixture setup, directly verifying `RegistrationResult` outcomes without initializing unneeded dependencies. |
+| **Trade-off accepted** | **Class Proliferation (Higher Artifact Count):** Splitting lifecycle operations generates seven specialized classes instead of two unified handlers, increasing boilerplate code, file count, and dependency injection wiring overhead in the application container. <br><br>**Rejected Alternative:** We rejected consolidating all expense and income methods into centralized `ExpenseManager` and `IncomeManager` classes. While grouping them into two classes required fewer files, it produced low cohesion by accumulating multiple diverging reasons to change within a single class, violating information hiding and increasing the risk that a modification to update or deletion logic could inadvertently break the core registration flow. |
 
 ### ADR
 
 <!--At least one of the two decisions above must also be recorded as an ADR (use `Plantilla_ADR_Nygard`) in `docs/decisions/`. -->
 The **Decision A — Architectural** has been recorded as an ADR named *(ADR-0006-dedicated-component-(Balance & Metrics Calculator))*
 
-**ADR file:** `docs\decisions\ADR-0006-dedicated-component-(Balance & Metrics Calculator).md` — records Decision [A].
+**ADR file:** `docs/decisions/ADR-0006-dedicated-component-(Balance & Metrics Calculator).md` — records Decision [A].
 
 ---
 
@@ -371,9 +469,9 @@ The **Decision A — Architectural** has been recorded as an ADR named *(ADR-000
 
 | Requirement ID | Use Case | Component(s) | Class(es) |
 | --- | --- | --- | --- |
-| REQ-01 | *Attached to the REQ-01 document in requirements folder, at the 4.3 section* | Budget Manager | |
-| REQ-02 | *Attached to the REQ-02 document in requirements folder, at the 4.3 section* | Transaction & Movement Manager | RegistroGasto, ModificarGasto, EliminarGasto, Gasto, Categoria |
-| REQ-03 | *Its Use Case has not been defined yet* | Transaction & Movement Manager | RegistrarIngreso, ProgramarIngreso, ModificarIngreso, EliminarIngreso, Ingreso |
+| REQ-01 | *Attached to the REQ-01 document in requirements folder, at section 4.3* | Budget Management | `BudgetService`, `BudgetRegister`, `Budget`, `CategoryBudget`, `Category`, `DefineBudget`, `ModifyBudget`, `RemoveBudget`, `AddCategory`, `ModifyCategory`, `RemoveCategory` |
+| REQ-02 | *Attached to the REQ-02 document in requirements folder, at section 4.3* | Transaction Management, Balance Manager | `RegisterExpense`, `ModifyExpense`, `RemoveExpense`, `Expense`, `Category`, `RegistrationResult` |
+| REQ-03 | *Its Use Case has not been defined yet* | Transaction Management | `RegisterIncome`, `ProgramIncome`, `ModifyIncome`, `RemoveIncome`, `Income`, `RegistrationResult` |
 
 *(Every requirement in Section 1 must appear. Every component and class should appear at least once. If an element traces to nothing, ask why it exists.)*
 
