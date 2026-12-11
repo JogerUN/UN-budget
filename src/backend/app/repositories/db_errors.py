@@ -8,6 +8,8 @@ Códigos SQLSTATE: https://www.postgresql.org/docs/current/errcodes-appendix.htm
 """
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from functools import lru_cache
 
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError, StatementError
@@ -71,6 +73,13 @@ def translate_db_error(exc: SQLAlchemyError, entity: str) -> RepositoryError:
 
     return StorageError(entity, None, type(exc).__name__)
 
+@contextmanager
+def storage_errors(entity: str) -> Generator[None]:
+    """Para consultas: cualquier fallo de la base de datos sale como StorageError."""
+    try:
+        yield
+    except SQLAlchemyError as exc:
+        raise StorageError(entity, None, _primary_message(exc)) from exc
 
 def _primary_message(exc: SQLAlchemyError) -> str:
     """Mensaje principal de PostgreSQL, sin el DETAIL (que trae los valores del usuario)."""
