@@ -141,6 +141,7 @@ class UserRepositoryContract(Protocol):
     def save(self, user: User) -> User:
         """Crea o actualiza. Solo recibe password_hash (nunca la contraseña).
         Lanza DuplicateError(field='email'), StorageError."""
+        ...
 
 
 # ---------------------------------------------------------------------------
@@ -159,6 +160,7 @@ class BudgetQueries(Protocol):
 
     def list_by_user(self, user_id: UUID, *, year: Optional[int] = None) -> list[Budget]:
         """Año y mes descendentes."""
+        ...
 
     def delete(self, budget: Budget) -> None:
         """Borrado físico; borra en cascada sus CategoryBudget. Lanza StorageError."""
@@ -177,6 +179,7 @@ class CategoryBudgetQueries(Protocol):
 
     def sum_allocated(self, budget_id: UUID) -> Decimal:
         """Respalda Budget.get_total_budgeted(). Decimal('0') si no hay filas."""
+        ...
 
     def delete(self, category_budget: CategoryBudget) -> None: ...
 
@@ -206,6 +209,7 @@ class CategoryQueries(Protocol):
         only_active: bool = True,
     ) -> list[Category]:
         """Respalda BudgetRegister.get_categories(user_id). Ordenado por nombre."""
+        ...
 
 
 class PayMethodQueries(Protocol):
@@ -223,6 +227,7 @@ class PayMethodQueries(Protocol):
         paymethod_type: Optional[PayMethodType] = None,
     ) -> list[PayMethod]:
         """Ordenado por nombre."""
+        ...
 
 
 class ExpenseQueries(Protocol):
@@ -240,6 +245,7 @@ class ExpenseQueries(Protocol):
         offset: int = 0,
     ) -> list[Expense]:
         """Fecha descendente. Por defecto solo Active (filters.record_state)."""
+        ...
 
     def count_by_user(
         self, user_id: UUID, filters: ExpenseFilters = ExpenseFilters()
@@ -250,12 +256,14 @@ class ExpenseQueries(Protocol):
     ) -> Decimal:
         """Solo Active. Usado por BalanceManager.verify_category_limit (diagrama 1.2); incluye el
         gasto recién guardado porque save ya hizo flush."""
+        ...
 
     def sum_by_category(
         self, user_id: UUID, date_from: date, date_to: date
     ) -> list[CategoryTotal]:
         """Solo Active. Trae nombre y tipo de la categoría. Para BalanceManager /
         dashboard (ADR-0006)."""
+        ...
 
 
 class IncomeQueries(Protocol):
@@ -273,16 +281,19 @@ class IncomeQueries(Protocol):
         offset: int = 0,
     ) -> list[Income]:
         """Fecha descendente. record_state=None devuelve Scheduled + Received."""
+        ...
 
     def count_by_user(
         self, user_id: UUID, filters: IncomeFilters = IncomeFilters()
     ) -> int: ...
 
     def sum_received(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
+        ...
         """Solo Received, por actual_date."""
 
     def sum_scheduled(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
         """Solo Scheduled, por expected_date."""
+        ...
 
 
 class FinancialRegistryRepositoryContract(Protocol):
@@ -303,6 +314,9 @@ class FinancialRegistryRepositoryContract(Protocol):
         Es el mensaje save(...) de los diagramas 1.1 y 1.2.
         Lanza DuplicateError, ConstraintViolationError, ReferenceNotFoundError,
         StorageError."""
+        ...
 
     def save_all(self, entities: Sequence[E]) -> list[E]:
         """Un solo flush. Ej.: Budget + sus CategoryBudget (BR-01)."""
+        ...
+        
