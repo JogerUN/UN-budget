@@ -1,10 +1,10 @@
-"""repo.categories — categorías de gasto de cada usuario (REQ-01, BR-04, BR-05).
+"""repo.categories — each user's expense categories (REQ-01, BR-04, BR-05).
 
-Contrato del equipo: docs/contracts/repositories.md, sección ``repo.categories``.
-Lo usan BudgetRegister, AddCategory, ModifyCategory y RemoveCategory.
-No se instancia directamente: se usa como ``FinancialRegistryRepository(session).categories``.
+Team contract: docs/contracts/repositories.md, section ``repo.categories``.
+Used by BudgetRegister, AddCategory, ModifyCategory and RemoveCategory.
+Not instantiated directly: use it as ``FinancialRegistryRepository(session).categories``.
 
-Sin delete (regla 4): RemoveCategory pone is_active = False y llama a repo.save(category).
+No delete (contract rule 4): RemoveCategory sets is_active = False and calls repo.save(category).
 """
 from __future__ import annotations
 
@@ -22,19 +22,33 @@ class CategoryRepository:
         self._session = session
 
     def get_by_id(self, category_id: UUID, user_id: UUID) -> Category | None:
-        """Categoría del usuario, activa o no: los gastos y presupuestos viejos la siguen mostrando.
+        """Return the user's category, active or not, or None.
 
-        None si no existe o es de otro usuario (reglas 2 y 5).
+        Rules:
+            - Need-01 / contract rule 5: filtered by user_id.
+            - Contract rule 2: None when not found.
+            - Includes inactive categories: they are never physically deleted, and
+              old expenses and budgets keep showing them (Deliverable 01 §3.3,
+              RemoveCategory). Rejecting an inactive one is the caller's decision
+              (e.g. RegisterExpense, Deliverable 01 §3.4 step 3).
         """
         stmt = select(Category).where(Category.id == category_id, Category.user_id == user_id)
         with storage_errors("Category"):
             return self._session.scalars(stmt).one_or_none()
 
     def get_by_name(self, user_id: UUID, name: str) -> Category | None:
-        """Categoría ACTIVA del usuario con ese nombre exacto (BR-04).
+        """Return the user's ACTIVE category with exactly that name, or None.
 
-        Mismo criterio que el índice UNIQUE (user_id, name) WHERE is_active:
-        nunca hay más de una.
+        Used by AddCategory to validate a custom category name (REQ-01, alternative flow).
+
+        Rules:
+            - BR-04: names do not repeat among the user's active categories. Same
+              criteria as the partial index UNIQUE (user_id, name) WHERE is_active,
+              so there is never more than one match; a concurrent duplicate raises
+              DuplicateError on save.
+            - Exact, case-sensitive match, like the index. Normalizing the name
+              (e.g. strip) is AddCategory's job, before this call and before save.
+            - Need-01 / contract rule 5: filtered by user_id.
         """
         stmt = select(Category).where(
             Category.user_id == user_id,
@@ -51,7 +65,21 @@ class CategoryRepository:
         category_type: CategoryType | None = None,
         only_active: bool = True,
     ) -> list[Category]:
-        """Respalda BudgetRegister.get_categories(user_id). Ordenado por nombre."""
+        """Return the user's categories ordered by name.
+
+        Backs BudgetRegister.get_categories(user_id): the categories offered when
+        building a budget (REQ-01 main flow, step 3).
+
+        Rules:
+            - BR-05: every category is Need, Want or Saving/Debt; category_type
+              filters by one of them.
+            - BR-04: default categories are copied to each user at sign-up
+              (is_custom = False) next to the user's custom ones, so both come
+              from this query.
+            - Deliverable 01 §3.3: inactive categories are hidden from future
+              budgets and expenses (only_active=True by default).
+            - Need-01 / contract rule 5: filtered by user_id.
+        """
         stmt = select(Category).where(Category.user_id == user_id)
         if category_type is not None:
             stmt = stmt.where(Category.type == category_type)
@@ -60,4 +88,3 @@ class CategoryRepository:
         stmt = stmt.order_by(Category.name, Category.id)
         with storage_errors("Category"):
             return list(self._session.scalars(stmt))
-        

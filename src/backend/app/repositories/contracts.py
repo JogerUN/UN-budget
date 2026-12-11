@@ -1,29 +1,29 @@
 """
-Contrato de repositories de UN-Budget (FastAPI + SQLAlchemy 2.x, síncrono).
+UN-Budget repository contract (FastAPI + SQLAlchemy 2.x, synchronous).
 
-Alineado con:
-- 01_Architectural_and_Detailed_Design.md (componentes User Repository y
-  Finance Repository; clases BudgetService, BudgetRegister, RegisterExpense...)
-- 02_Interaction_and_Data_Design.md (diagramas 1.1 y 1.2, modelo de datos,
-  propiedad de datos §2.3 y reglas §2.4)
+Aligned with:
+- 01_Architectural_and_Detailed_Design.md (User Repository and Finance Repository
+  components; classes BudgetService, BudgetRegister, RegisterExpense...)
+- 02_Interaction_and_Data_Design.md (diagrams 1.1 and 1.2, data model,
+  data ownership §2.3 and rules §2.4)
 
-Reglas comunes:
-- Se construyen con una Session. No crean ni cierran sesiones.
-- Las entidades de dominio SON los modelos ORM. Se escriben con save(entity):
-  add() + flush(). NUNCA commit()/rollback(): eso lo hace get_db por request.
-- get_by_* devuelve la entidad o None. list_* devuelve lista. sum_* devuelve Decimal.
-- Todo dato financiero se filtra por user_id (Need-01).
-- Expense/Income: soft delete con record_state = Deleted (REQ-11). Sin DELETE físico.
-- PayMethod y Category: se desactivan con is_active = False. Sin DELETE físico.
-- UserRepository no tiene delete (decisión 11, temporal).
-- Montos en Decimal, siempre COP (BR-06). created_at/updated_at los pone la BD.
-- No aplican reglas de negocio; solo traducen violaciones de restricciones de la BD
-  a las excepciones de abajo.
+Common rules:
+- Built with a Session. They never create or close sessions.
+- The domain entities ARE the ORM models. They are written with save(entity):
+  add() + flush(). NEVER commit()/rollback(): get_db does that per request.
+- get_by_* returns the entity or None. list_* returns a list. sum_* returns Decimal.
+- All financial data is filtered by user_id (Need-01).
+- Expense/Income: soft delete with record_state = Deleted (REQ-11). No physical DELETE.
+- PayMethod and Category: deactivated with is_active = False. No physical DELETE.
+- UserRepository has no delete (decision 11, temporary).
+- Amounts are Decimal, always COP (BR-06). created_at/updated_at are set by the database.
+- They apply no business rules; they only translate database constraint violations
+  into the exceptions below.
 
-Contrato público del equipo: docs/contracts/repositories.md (manda si difieren).
-Nombres: snake_case métodos/atributos, PascalCase clases (docs/decisions/naming_convention.md).
+Team's public contract: docs/contracts/repositories.md (it prevails if they differ).
+Naming: snake_case methods/attributes, PascalCase classes (docs/decisions/naming_convention.md).
 
-Quién usa qué (contrato del equipo):
+Who uses what (team contract):
 - UserRepository .... User Management
 - .budgets .......... BudgetService, DefineBudget, ModifyBudget, RemoveBudget
 - .category_budgets . BudgetService, DefineBudget, ModifyBudget, BalanceManager
@@ -32,7 +32,7 @@ Quién usa qué (contrato del equipo):
 - .expenses ......... RegisterExpense, ModifyExpense, RemoveExpense, BalanceManager
 - .incomes .......... RegisterIncome, ProgramIncome, ModifyIncome, RemoveIncome, BalanceManager
 
-Ubicación sugerida: app/repositories/contracts.py
+Location: app/repositories/contracts.py
 """
 from __future__ import annotations
 
@@ -59,17 +59,11 @@ E = TypeVar("E")
 
 
 # ---------------------------------------------------------------------------
-# Excepciones  (app/repositories/exceptions.py)
+# Exceptions  (app/repositories/exceptions.py)
 #
-# Traducción en las clases de acción:
-#   Duplicate / ConstraintViolation / ReferenceNotFound
-#       -> RegistrationResult(status=Rejected, error="InvalidData")   (diagrama 1.2)
-#       -> ValueError                                                 (diagrama 1.1)
-#   StorageError
-#       -> RegistrationResult(status=Failed, error="StorageError")    (diagrama 1.2)
-#       -> RuntimeError                                               (diagrama 1.1)
+# How services map them: consumption rule 3 of docs/contracts/repositories.md.
 # ---------------------------------------------------------------------------
-from app.repositories.exceptions import (  # noqa: E402  (definición única)
+from app.repositories.exceptions import (  # noqa: E402  (single definition)
     ConstraintViolationError,
     DuplicateError,
     ReferenceNotFoundError,
@@ -78,13 +72,13 @@ from app.repositories.exceptions import (  # noqa: E402  (definición única)
 )
 
 # ---------------------------------------------------------------------------
-# Enums: definidos una sola vez en app/models/enums.py
+# Enums: defined only once, in app/models/enums.py
 # ---------------------------------------------------------------------------
 from app.models.enums import CategoryType, ExpenseState, IncomeState, PayMethodType  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
-# Objetos auxiliares
+# Auxiliary objects
 # ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class ExpenseFilters:
@@ -99,7 +93,7 @@ class ExpenseFilters:
 class IncomeFilters:
     date_from: Optional[date] = None
     date_to: Optional[date] = None
-    record_state: Optional[IncomeState] = None  # None = Scheduled + Received (excluye Deleted)
+    record_state: Optional[IncomeState] = None  # None = Scheduled + Received (excludes Deleted)
 
 
 @dataclass(frozen=True)
@@ -110,8 +104,9 @@ class CategoryTotal:
     total_amount_cop: Decimal
 
 
-# Salidas de las clases de acción / BalanceManager (no las usa el repository,
-# pero traducen sus excepciones). 01 §3.2 y §3.4; 02 §1.2 y §3.
+# Outputs of the action classes / BalanceManager (the repositories do not use
+# them, but those classes translate the repository exceptions into them).
+# 01 §3.2 and §3.4; 02 §1.2 and §3.
 @dataclass(frozen=True)
 class RegistrationResult:
     status: Literal["Success", "Rejected", "Failed"]
@@ -126,7 +121,7 @@ class BudgetLimitStatus:
 
 
 # ---------------------------------------------------------------------------
-# User Repository  (componente User Repository) — usado por User Management
+# User Repository  (User Repository component) — used by User Management
 # ---------------------------------------------------------------------------
 class UserRepositoryContract(Protocol):
     def __init__(self, session: Session) -> None: ...
@@ -134,18 +129,18 @@ class UserRepositoryContract(Protocol):
     def get_by_id(self, user_id: UUID) -> Optional[User]: ...
 
     def get_by_email(self, email: str) -> Optional[User]:
-        """Compara el email en minúsculas."""
+        """Compares the email in lowercase."""
 
     def exists_by_email(self, email: str) -> bool: ...
 
     def save(self, user: User) -> User:
-        """Crea o actualiza. Solo recibe password_hash (nunca la contraseña).
-        Lanza DuplicateError(field='email'), StorageError."""
+        """Creates or updates. Receives only password_hash (never the password).
+        Raises DuplicateError(field='email'), StorageError."""
         ...
 
 
 # ---------------------------------------------------------------------------
-# Finance Repository — partes por entidad
+# Finance Repository — one part per entity
 # ---------------------------------------------------------------------------
 class BudgetQueries(Protocol):
     """repo.budgets — Budget Management."""
@@ -153,22 +148,22 @@ class BudgetQueries(Protocol):
     def get_by_id(
         self, budget_id: UUID, user_id: UUID, *, with_allocations: bool = False
     ) -> Optional[Budget]:
-        """with_allocations=True carga CategoryBudget con selectinload."""
+        """with_allocations=True loads the CategoryBudget rows with selectinload."""
 
     def get_by_period(self, user_id: UUID, month: int, year: int) -> Optional[Budget]:
-        """Respalda BudgetService.get_budget(user_id, month, year) y AC-01.2."""
+        """Backs BudgetService.get_budget(user_id, month, year) and AC-01.2."""
 
     def list_by_user(self, user_id: UUID, *, year: Optional[int] = None) -> list[Budget]:
-        """Año y mes descendentes."""
+        """Year and month descending."""
         ...
 
     def delete(self, budget: Budget) -> None:
-        """Borrado físico; borra en cascada sus CategoryBudget. Lanza StorageError."""
+        """Physical delete; its CategoryBudget rows are deleted in cascade. Raises StorageError."""
 
 
 class CategoryBudgetQueries(Protocol):
     """repo.category_budgets — Budget Management.
-    Recibe budget_id sin user_id: el llamador ya validó el Budget con
+    Takes budget_id without user_id: the caller already validated the Budget with
     budgets.get_by_id(budget_id, user_id)."""
 
     def get_by_budget_and_category(
@@ -178,7 +173,7 @@ class CategoryBudgetQueries(Protocol):
     def list_by_budget(self, budget_id: UUID) -> list[CategoryBudget]: ...
 
     def sum_allocated(self, budget_id: UUID) -> Decimal:
-        """Respalda Budget.get_total_budgeted(). Decimal('0') si no hay filas."""
+        """Backs Budget.get_total_budgeted(). Decimal('0') if there are no rows."""
         ...
 
     def delete(self, category_budget: CategoryBudget) -> None: ...
@@ -187,19 +182,19 @@ class CategoryBudgetQueries(Protocol):
 class CategoryQueries(Protocol):
     """repo.categories — Budget Management (BudgetRegister).
 
-    Sin delete (decisión 8): RemoveCategory pone is_active = False y llama a save.
-    La categoría deja de usarse en gastos/presupuestos futuros; los gastos
-    anteriores la conservan. Solo se borran las is_custom = True (regla de
-    RemoveCategory). Las categorías por defecto se copian a cada usuario al
-    registrarse con is_custom = False (decisión 3).
-    Unicidad: UNIQUE (user_id, name) WHERE is_active (índice parcial).
+    No delete (decision 8): RemoveCategory sets is_active = False and calls save.
+    The category is no longer used in future expenses/budgets; previous expenses
+    keep it. Only is_custom = True categories are removed (RemoveCategory rule).
+    Default categories are copied to each user at sign-up with is_custom = False
+    (decision 3).
+    Uniqueness: UNIQUE (user_id, name) WHERE is_active (partial index).
     """
 
     def get_by_id(self, category_id: UUID, user_id: UUID) -> Optional[Category]:
-        """Incluye inactivas (para mostrar gastos antiguos)."""
+        """Includes inactive ones (to show old expenses)."""
 
     def get_by_name(self, user_id: UUID, name: str) -> Optional[Category]:
-        """Solo activas."""
+        """Active ones only."""
 
     def list_by_user(
         self,
@@ -208,12 +203,12 @@ class CategoryQueries(Protocol):
         category_type: Optional[CategoryType] = None,
         only_active: bool = True,
     ) -> list[Category]:
-        """Respalda BudgetRegister.get_categories(user_id). Ordenado por nombre."""
+        """Backs BudgetRegister.get_categories(user_id). Ordered by name."""
         ...
 
 
 class PayMethodQueries(Protocol):
-    """repo.paymethods — Account & Payment Method Manager. Sin delete."""
+    """repo.paymethods — Account & Payment Method Manager. No delete."""
 
     def get_by_id(self, paymethod_id: UUID, user_id: UUID) -> Optional[PayMethod]: ...
 
@@ -226,15 +221,15 @@ class PayMethodQueries(Protocol):
         only_active: bool = True,
         paymethod_type: Optional[PayMethodType] = None,
     ) -> list[PayMethod]:
-        """Ordenado por nombre."""
+        """Ordered by name."""
         ...
 
 
 class ExpenseQueries(Protocol):
-    """repo.expenses — Transaction Management. Sin delete (soft delete vía save)."""
+    """repo.expenses — Transaction Management. No delete (soft delete through save)."""
 
     def get_by_id(self, expense_id: UUID, user_id: UUID) -> Optional[Expense]:
-        """Excluye Deleted."""
+        """Excludes Deleted."""
 
     def list_by_user(
         self,
@@ -244,7 +239,7 @@ class ExpenseQueries(Protocol):
         limit: int = 50,
         offset: int = 0,
     ) -> list[Expense]:
-        """Fecha descendente. Por defecto solo Active (filters.record_state)."""
+        """Date descending. Active only by default (filters.record_state)."""
         ...
 
     def count_by_user(
@@ -254,23 +249,23 @@ class ExpenseQueries(Protocol):
     def sum_for_category(
         self, user_id: UUID, category_id: UUID, date_from: date, date_to: date
     ) -> Decimal:
-        """Solo Active. Usado por BalanceManager.verify_category_limit (diagrama 1.2); incluye el
-        gasto recién guardado porque save ya hizo flush."""
+        """Active only. Used by BalanceManager.verify_category_limit (diagram 1.2); it
+        includes the expense just saved because save already flushed it."""
         ...
 
     def sum_by_category(
         self, user_id: UUID, date_from: date, date_to: date
     ) -> list[CategoryTotal]:
-        """Solo Active. Trae nombre y tipo de la categoría. Para BalanceManager /
+        """Active only. Brings the category name and type. For BalanceManager /
         dashboard (ADR-0006)."""
         ...
 
 
 class IncomeQueries(Protocol):
-    """repo.incomes — Transaction Management. Sin delete (soft delete vía save)."""
+    """repo.incomes — Transaction Management. No delete (soft delete through save)."""
 
     def get_by_id(self, income_id: UUID, user_id: UUID) -> Optional[Income]:
-        """Excluye Deleted."""
+        """Excludes Deleted."""
 
     def list_by_user(
         self,
@@ -280,7 +275,7 @@ class IncomeQueries(Protocol):
         limit: int = 50,
         offset: int = 0,
     ) -> list[Income]:
-        """Fecha descendente. record_state=None devuelve Scheduled + Received."""
+        """Date descending. record_state=None returns Scheduled + Received."""
         ...
 
     def count_by_user(
@@ -288,17 +283,17 @@ class IncomeQueries(Protocol):
     ) -> int: ...
 
     def sum_received(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
+        """Received only, by actual_date."""
         ...
-        """Solo Received, por actual_date."""
 
     def sum_scheduled(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
-        """Solo Scheduled, por expected_date."""
+        """Scheduled only, by expected_date."""
         ...
 
 
 class FinancialRegistryRepositoryContract(Protocol):
-    """Componente Finance Repository. Es el tipo que usan BudgetService
-    (budgetRepository) y BudgetRegister (categoryRepository) en 01 §3.2."""
+    """Finance Repository component. It is the type used by BudgetService
+    (budget_repository) and BudgetRegister (category_repository) in 01 §3.2."""
 
     budgets: BudgetQueries
     category_budgets: CategoryBudgetQueries
@@ -310,13 +305,12 @@ class FinancialRegistryRepositoryContract(Protocol):
     def __init__(self, session: Session) -> None: ...
 
     def save(self, entity: E) -> E:
-        """add + flush de cualquier entidad financiera (crear o modificar).
-        Es el mensaje save(...) de los diagramas 1.1 y 1.2.
-        Lanza DuplicateError, ConstraintViolationError, ReferenceNotFoundError,
+        """add + flush of any financial entity (create or update).
+        It is the save(...) message of diagrams 1.1 and 1.2.
+        Raises DuplicateError, ConstraintViolationError, ReferenceNotFoundError,
         StorageError."""
         ...
 
     def save_all(self, entities: Sequence[E]) -> list[E]:
-        """Un solo flush. Ej.: Budget + sus CategoryBudget (BR-01)."""
+        """A single flush. E.g.: Budget + its CategoryBudget rows (BR-01)."""
         ...
-        

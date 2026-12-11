@@ -1,6 +1,6 @@
-"""Componente Finance Repository (Entregable 01 §2.2).
+"""Finance Repository component (Deliverable 01 §2.2).
 
-Contrato del equipo: docs/contracts/repositories.md
+Team contract: docs/contracts/repositories.md
 
     repo = FinancialRegistryRepository(session)
     repo.save(entity) / repo.save_all(entities)
@@ -24,33 +24,49 @@ T = TypeVar("T", bound=Base)
 
 
 class FinancialRegistryRepository:
-    """Punto de entrada único a los datos financieros de un usuario."""
+    """Single entry point to a user's financial data.
+
+    Every part shares the same session, so all of them work inside the same
+    transaction of the request.
+    """
 
     def __init__(self, session: Session) -> None:
         self._session = session
         self.budgets = BudgetRepository(session)
         self.categories = CategoryRepository(session)
         self.category_budgets = CategoryBudgetRepository(session)
-        # Pasos siguientes: paymethods, expenses e incomes se agregan aquí.
+        # Next steps add paymethods, expenses and incomes here.
 
     def save(self, entity: T) -> T:
-        """Crea o actualiza una entidad: add + flush, sin commit (reglas 1 y 4).
+        """Create or update an entity: add + flush, no commit.
 
-        Lanza DuplicateError, ConstraintViolationError, ReferenceNotFoundError
-        o StorageError (regla 3).
+        It is the save(...) message of diagrams 1.1 and 1.2 (Deliverable 02).
+
+        Rules:
+            - Contract rule 1: flush only; get_db commits or rolls back.
+            - Contract rule 3: raises DuplicateError, ConstraintViolationError,
+              ReferenceNotFoundError or StorageError.
+            - Contract rule 4 / REQ-11: soft deletes are state changes saved here
+              (Expense/Income record_state = "Deleted", Category/PayMethod
+              is_active = False). Nothing financial is physically deleted.
+            - created_at / updated_at are set by the database (Deliverable 02 §1.2).
         """
         self._session.add(entity)
         flush_or_raise(self._session, type(entity).__name__)
         return entity
 
     def save_all(self, entities: Sequence[T]) -> list[T]:
-        """Guarda varias entidades en un solo flush.
+        """Save several entities in a single flush.
 
-        Ej.: save_all([budget, *category_budgets]) del diagrama 02 §1.1 (BR-01):
-        si una asignación falla, no queda guardado ni el presupuesto ni las demás.
+        E.g. save_all([budget, *category_budgets]) in diagram 1.1, step 6.
+
+        Rules:
+            - BR-01: a budget is stored together with its allocations. A flush
+              failure rolls back the whole transaction, so neither the budget
+              nor the other allocations remain saved.
+            - Contract rules 1 and 3: same as save().
         """
         items = list(entities)
         self._session.add_all(items)
         flush_or_raise(self._session, type(items[0]).__name__ if items else "Entity")
         return items
-    

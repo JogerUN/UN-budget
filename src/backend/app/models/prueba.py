@@ -5,7 +5,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 class Base(DeclarativeBase):
     pass
 
-# Tabla 'item' de prueba
+# Test "item" table
 class Item(Base):
     __tablename__ = "item"
 
