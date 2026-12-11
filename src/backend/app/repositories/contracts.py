@@ -69,30 +69,13 @@ E = TypeVar("E")
 #       -> RegistrationResult(status=Failed, error="StorageError")    (diagrama 1.2)
 #       -> RuntimeError                                               (diagrama 1.1)
 # ---------------------------------------------------------------------------
-class RepositoryError(Exception):
-    """Base de todas las excepciones que lanza un repository."""
-
-    def __init__(self, entity: str, field: Optional[str] = None, message: str = ""):
-        self.entity = entity
-        self.field = field
-        super().__init__(message or f"{entity}: {field or 'error'}")
-
-
-class DuplicateError(RepositoryError):
-    """Viola un UNIQUE (email, nombre de categoría/método de pago, presupuesto del mes)."""
-
-
-class ConstraintViolationError(RepositoryError):
-    """Viola un CHECK o NOT NULL (monto <= 0, Received sin actual_date...)."""
-
-
-class ReferenceNotFoundError(RepositoryError):
-    """Una FK apunta a un registro que no existe."""
-
-
-class StorageError(RepositoryError):
-    """Fallo de la base de datos no atribuible a los datos (conexión, timeout...)."""
-
+from app.repositories.exceptions import (  # noqa: E402  (definición única)
+    ConstraintViolationError,
+    DuplicateError,
+    ReferenceNotFoundError,
+    RepositoryError,
+    StorageError,
+)
 
 # ---------------------------------------------------------------------------
 # Enums: definidos una sola vez en app/models/enums.py
