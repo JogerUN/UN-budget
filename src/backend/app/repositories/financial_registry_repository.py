@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.base import Base
 from app.repositories.budget_repository import BudgetRepository
+from app.repositories.category_repository import CategoryRepository
 from app.repositories.db_errors import flush_or_raise
 
 T = TypeVar("T", bound=Base)
@@ -27,7 +28,8 @@ class FinancialRegistryRepository:
     def __init__(self, session: Session) -> None:
         self._session = session
         self.budgets = BudgetRepository(session)
-        # Pasos siguientes: categories, category_budgets,
+        self.categories = CategoryRepository(session)
+        # Pasos siguientes: category_budgets,
         # paymethods, expenses e incomes se agregan aquí.
 
     def save(self, entity: T) -> T:
