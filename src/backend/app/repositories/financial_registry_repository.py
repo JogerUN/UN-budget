@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.models.base import Base
 from app.repositories.budget_repository import BudgetRepository
 from app.repositories.category_repository import CategoryRepository
+from app.repositories.category_budget_repository import CategoryBudgetRepository
 from app.repositories.db_errors import flush_or_raise
 
 T = TypeVar("T", bound=Base)
@@ -29,8 +30,8 @@ class FinancialRegistryRepository:
         self._session = session
         self.budgets = BudgetRepository(session)
         self.categories = CategoryRepository(session)
-        # Pasos siguientes: category_budgets,
-        # paymethods, expenses e incomes se agregan aquí.
+        self.category_budgets = CategoryBudgetRepository(session)
+        # Pasos siguientes: paymethods, expenses e incomes se agregan aquí.
 
     def save(self, entity: T) -> T:
         """Crea o actualiza una entidad: add + flush, sin commit (reglas 1 y 4).
