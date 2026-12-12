@@ -1,4 +1,10 @@
 # Del editor de código.
 .vscode/
 
-docs/audit
+# Guías internas, diagnósticos y auditorías de trabajo
+docs/audit_design_and_documentation.md
+docs/consistency_verification_roadmap.md
+docs/walking_skeleton/diagnostico_walking_skeleton.md
+docs/contracts/guia_sugerida_review.md
+docs/contracts/guia-sugerida.txt
+docs/contracts/routers-guide/
