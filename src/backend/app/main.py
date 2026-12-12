@@ -1,14 +1,12 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Response, status
+from fastapi import FastAPI, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
 
-from app.db.session import engine, get_db
+from app.db.session import engine
 from app.models import Base
-from app.repositories.consultas import ItemRepository
 
 logger = logging.getLogger(__name__)
 
@@ -44,13 +42,10 @@ def health(response: Response):
 
 
 @app.get("/api")
-def get_mensaje(response: Response, db: Session = Depends(get_db)):
-    try:
-        repo = ItemRepository(db)
-        registro = repo.get_first()
-        mensaje = registro.item if registro else "Conexión exitosa a PostgreSQL (tabla vacía)"
-        return {"mensaje": mensaje}
-    except SQLAlchemyError as e:
-        logger.error(f"Error consultando PostgreSQL: {e}")
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-        return {"detail": "Base de datos PostgreSQL no disponible o tabla 'item' no creada."}
+def get_mensaje(response: Response):
+    # Walking skeleton: the frontend (src/scripts/api-client.js) calls GET /api
+    # and shows "mensaje". It only checks that PostgreSQL answers.
+    if db_disponible():
+        return {"mensaje": "Conexión exitosa a PostgreSQL"}
+    response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return {"detail": "Base de datos PostgreSQL no disponible."}
