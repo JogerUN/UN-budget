@@ -1,9 +1,9 @@
 # UN-Budget — Transaction Manager UI & Frontend Client Contract
 
-**Owner:** Frontend UI — Transaction Manager (Miguel) (`TransactionForm.astro`, `TransactionList.astro`, `transactions.astro`)  
-**Consumer / Provider:** Frontend API Client (Kevin) (`src/frontend/src/scripts/transactions-api.js`)  
+**Owner:** Frontend UI — Transaction Manager (Miguel Guativa) (`TransactionForm.astro`, `TransactionList.astro`, `transactions.astro`)  
+**Consumer / Provider:** Frontend API Client (Kevin Florez) (`src/frontend/src/scripts/transactions-api.js`)  
 **Related documents:**
-- `docs/contracts/api_endpoints.md` (§3, §4, §5, §6, §9)
+- `docs/contracts/api_endpoints.md` (sections: §3, §4, §5, §6, §9)
 - `docs/01_Architectural_and_Detailed_Design.md`
 - `docs/02_Interaction_and_Data_Design.md`
 - `docs/decisions/naming_convention.md`
@@ -26,6 +26,7 @@ Its purpose is to decouple visual rendering and DOM handling from HTTP communica
 3. **Business Warning (`Overrun` — `RN-02`):** When `POST /api/v1/expenses` or `PATCH /api/v1/expenses/{id}` returns `201`/`200` with `alert: "Overrun"`, the client resolves with `isOverrun: true` instead of throwing an error. The UI displays a non-blocking warning banner while keeping the transaction registered.
 4. **Error Propagation:** On `400 Bad Request`, `422 Unprocessable Entity`, `404 Not Found`, or `503 Service Unavailable`, `transactions-api.js` throws an `Error` with a user-readable `message` extracted from `{ "detail": "..." }` so the UI can catch and render it inside `#form-error-alert`.
 5. **Unauthorized Redirect (`401`):** On `401 Unauthorized`, `transactions-api.js` clears invalid session state and redirects to `/login`.
+6. **Module Scope (`transactions-api.js` vs. `api-client.js`):** While `src/frontend/src/scripts/api-client.js` serves as the base HTTP helper introduced in the Walking Skeleton, transaction-specific endpoints (`/api/v1/expenses`, `/api/v1/incomes`, `/api/v1/categories`, `/api/v1/paymethods`) are isolated in `src/frontend/src/scripts/transactions-api.js` (which may reuse shared fetch/auth helpers from `api-client.js`).
 
 ---
 
