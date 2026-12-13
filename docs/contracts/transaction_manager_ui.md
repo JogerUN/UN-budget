@@ -109,4 +109,4 @@ Its purpose is to decouple visual rendering and DOM handling from HTTP communica
 
 ## 7. Mock Mode Requirement (Parallel Development)
 
-Until the FastAPI endpoints in `api_endpoints.md` are deployed, `transactions-api.js` must expose an in-memory mock implementation preserving the exact function signatures and return shapes defined in §3, §4, and §5 so the UI can be verified end-to-end in the browser.
+Until the FastAPI endpoints in `api_endpoints.md` are deployed, `transactions-api.js` must expose an in-memory mock implementation preserving the exact function signatures and return shapes defined in §3, §4, and §5 so the UI can be verified end-to-end in the browser. Reference mock implementation available at `docs/contracts/transactions-api.js`.
