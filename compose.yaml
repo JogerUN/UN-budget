@@ -17,7 +17,7 @@ services:
       context: ./src/frontend
     restart: unless-stopped
     ports:
-      - "40000:80"
+      - "40000:4321"
     networks:
       - internal_network
 
