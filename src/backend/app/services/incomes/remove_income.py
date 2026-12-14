@@ -1,7 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from app.services.results import RegistrationResult
+import app.repositories.RegistrationResult
 
 
 class RemoveIncome:
