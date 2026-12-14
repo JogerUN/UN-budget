@@ -84,6 +84,7 @@ def test_register_expense_success(expense_dependencies):
         dependencies["user_id"],
         dependencies["category_id"],
         Decimal("50000"),
+        dependencies["data"].date,
     )
 
 @pytest.mark.parametrize(
@@ -247,5 +248,6 @@ def test_register_expense_returns_overrun_alert(expense_dependencies):
         dependencies["user_id"],
         dependencies["category_id"],
         Decimal("50000"),
+        dependencies["data"].date,
     )
 

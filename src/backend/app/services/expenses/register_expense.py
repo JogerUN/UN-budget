@@ -161,6 +161,7 @@ class RegisterExpense:
             user_id,
             category_id,
             amount,
+            expense_date,
         )
 
         # 8. Return the standardized result.

@@ -57,10 +57,16 @@ def modify_dependencies():
     )
 
     data = SimpleNamespace(
-        category_id=category_id,
-        paymethod_id=paymethod_id,
-        amount_cop=Decimal("50000"),
-        date=date(2026, 12, 13),
+    category_id=category_id,
+    paymethod_id=paymethod_id,
+    amount_cop=Decimal("50000"),
+    date=date(2026, 12, 13),
+    model_fields_set={
+        "category_id",
+        "paymethod_id",
+        "amount_cop",
+        "date",
+        },
     )
 
     return {
@@ -295,3 +301,32 @@ def test_modify_expense_returns_overrun_alert(modify_dependencies):
         dependencies["category_id"],
         Decimal("50000"),
     )
+
+def test_modify_expense_updates_only_provided_fields(modify_dependencies):
+    dependencies = modify_dependencies
+
+    original_category = dependencies["expense"].category_id
+    original_paymethod = dependencies["expense"].paymethod_id
+    original_date = dependencies["expense"].date
+
+    partial_data = SimpleNamespace(
+        amount_cop=Decimal("75000"),
+        model_fields_set={"amount_cop"},
+    )
+
+    result = dependencies["service"].modify_expense(
+        dependencies["expense_id"],
+        partial_data,
+        dependencies["user_id"],
+    )
+
+    assert result.status == "Success"
+
+    expense = dependencies["expense"]
+
+    assert expense.amount_cop == Decimal("75000")
+    assert expense.category_id == original_category
+    assert expense.paymethod_id == original_paymethod
+    assert expense.date == original_date
+
+    dependencies["repo"].save.assert_called_once_with(expense)
