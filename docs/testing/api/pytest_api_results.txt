@@ -22,4 +22,4 @@ tests/api/test_transactions_and_budgets.py::test_budgets_and_monthly_balances_co
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
 - generated xml file: C:\Users\Joger Munoz\Desktop\UN XIII\IngeSoft1\UN-budget\docs\testing\api\pytest_api_junit.xml -
-======================== 8 passed, 1 warning in 3.91s =========================
+======================== 8 passed, 1 warning in 36.10s ========================
