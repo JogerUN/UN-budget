@@ -76,6 +76,8 @@
 | `sum_received` | `user_id: UUID, date_from: date, date_to: date` | `Decimal` |
 | `sum_scheduled` | `user_id: UUID, date_from: date, date_to: date` | `Decimal` |
 
+> **Clarification — income dates (effective date):** `list_by_user` and `count_by_user` order by, and filter `date_from`/`date_to` against, the income's effective date: `actual_date` when it was received, otherwise `expected_date` (`COALESCE(actual_date, expected_date)`). The sums keep their own dates: `sum_received` uses `actual_date` and `sum_scheduled` uses `expected_date`, so an income is never counted twice.
+
 ---
 
 ## Auxiliary Contract Types (Aligned with Deliverables 01 & 02)
