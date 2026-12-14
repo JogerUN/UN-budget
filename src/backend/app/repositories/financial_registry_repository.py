@@ -1,4 +1,4 @@
-"""Finance Repository component (Deliverable 01 §2.2).
+"""Finance Repository component (Deliverable 01, section 2.2).
 
 Team contract: docs/contracts/repositories.md
 

@@ -5,7 +5,7 @@ Used by the Account & Payment Method Manager, RegisterExpense and ModifyExpense.
 Not instantiated directly: use it as ``FinancialRegistryRepository(session).paymethods``.
 
 No delete (contract rule 4): a payment method is deactivated with is_active = False
-and repo.save(paymethod), so past expenses keep their paymethod_id (02 §5, REQ-11).
+and repo.save(paymethod), so past expenses keep their paymethod_id (02, section 5, REQ-11).
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class PayMethodRepository:
         """Return the user's payment method, active or not, or None.
 
         Backs validate_paymethod(user_id, paymethod_id) of the Account & Payment
-        Method Manager, which RegisterExpense calls (Deliverable 01 §2.2).
+        Method Manager, which RegisterExpense calls (Deliverable 01, section 2.2).
 
         Rules:
             - Need-01 / contract rule 5: filtered by user_id, so an expense can
@@ -34,7 +34,7 @@ class PayMethodRepository:
             - Contract rule 2: None when not found.
             - Includes inactive methods: they are never physically deleted and old
               expenses keep showing them. Rejecting an inactive one is the caller's
-              decision (RegisterExpense, Deliverable 01 §3.4 step 3).
+              decision (RegisterExpense, Deliverable 01, section 3.4 step 3).
         """
         stmt = select(PayMethod).where(
             PayMethod.id == paymethod_id, PayMethod.user_id == user_id
@@ -79,7 +79,7 @@ class PayMethodRepository:
             - Deactivated methods are hidden from new expenses (only_active=True
               by default, contract rule 6).
             - Every method is Bank, Cash or Digital Wallet; paymethod_type
-              filters by one of them (02 §2.2).
+              filters by one of them (02, section 2.2).
             - Need-01 / contract rule 5: filtered by user_id.
         """
         stmt = select(PayMethod).where(PayMethod.user_id == user_id)

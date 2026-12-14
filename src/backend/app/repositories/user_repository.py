@@ -1,10 +1,10 @@
-"""User Repository component (Deliverable 01 §2.2) — user accounts (Need-01).
+"""User Repository component (Deliverable 01, section 2.2) — user accounts (Need-01).
 
 Team contract: docs/contracts/repositories.md, section ``UserRepository``.
 Used by User Management only:  users = UserRepository(session)
 
 No delete for now (team decision 11; how to delete an account is still an open
-question in Deliverable 02 §5).
+question in Deliverable 02, section 5).
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class UserRepository:
 
         Rules:
             - contracts.py: the email is compared in lowercase.
-            - 02 §2.4: accounts are unique by email. UNIQUE (email) is case-
+            - 02, section 2.4: accounts are unique by email. UNIQUE (email) is case-
               sensitive, so User Management must store emails in lowercase for
               this search to find at most one account.
             - Contract rule 2: None when not found.
@@ -58,7 +58,7 @@ class UserRepository:
         EXISTS, without loading the user or its password hash.
 
         Rules:
-            - 02 §2.4: accounts are unique by email. A concurrent sign-up with the
+            - 02, section 2.4: accounts are unique by email. A concurrent sign-up with the
               same email still fails on save with DuplicateError(field="email").
         """
         stmt = select(exists().where(func.lower(User.email) == email.lower()))
@@ -69,7 +69,7 @@ class UserRepository:
         """Create or update a user: add + flush, no commit.
 
         Rules:
-            - 02 §2.4: only password_hash is stored, never the password; hashing
+            - 02, section 2.4: only password_hash is stored, never the password; hashing
               is User Management's job, before this call.
             - UNIQUE (email): a taken email raises DuplicateError(field="email")
               (contracts.py).

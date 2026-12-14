@@ -102,7 +102,7 @@ class ExpenseRepository:
         Rules:
             - BR-02: runs after save, so the total already includes the expense
               just registered (save flushed it into the same transaction); the
-              caller must not add amount_cop again (Deliverable 02 §1.2).
+              caller must not add amount_cop again (Deliverable 02, section 1.2).
             - Contract rule 6: only Active expenses count.
             - BR-06: COP, summed exactly as NUMERIC(14, 2) and returned as Decimal;
               Decimal("0") when there are no expenses.
