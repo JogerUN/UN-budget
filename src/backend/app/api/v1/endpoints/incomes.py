@@ -1,12 +1,20 @@
-from datetime import date, datetime, timezone
-from decimal import Decimal
-from uuid import UUID, uuid4
+from datetime import date
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response, status
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
+from app.api.deps import (
+    get_finance_repo,
+    get_modify_income,
+    get_program_income,
+    get_register_income,
+    get_remove_income,
+)
 from app.core.security import get_current_user_id
-from app.db.session import get_db
+from app.models import IncomeState as IncomeStateEnum
+from app.repositories.contracts import IncomeFilters
+from app.repositories.exceptions import StorageError
+from app.repositories.financial_registry_repository import FinancialRegistryRepository
 from app.schemas.income import (
     IncomeCreate,
     IncomeListResponse,
@@ -15,8 +23,15 @@ from app.schemas.income import (
     IncomeState,
     IncomeUpdate,
 )
+from app.services.incomes import (
+    ModifyIncome,
+    ProgramIncome,
+    RegisterIncome,
+    RemoveIncome,
+)
 
 router = APIRouter(prefix="/incomes", tags=["Incomes"])
+
 
 @router.post(
     "",
@@ -26,31 +41,30 @@ router = APIRouter(prefix="/incomes", tags=["Incomes"])
 def create_income(
     payload: IncomeCreate,
     current_user_id: UUID = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    register_service: RegisterIncome = Depends(get_register_income),
+    program_service: ProgramIncome = Depends(get_program_income),
 ):
+    if payload.actual_date is not None:
+        result = register_service.register_income(payload, current_user_id)
+    else:
+        result = program_service.program_income(payload, current_user_id)
 
-# STUB TEMPORAL:
-    # Si payload.actual_date is not None -> RegisterIncome(db).register_income(...)
-    # Si payload.actual_date is None     -> ProgramIncome(db).program_income(...)
-    now = datetime.now(timezone.utc)
-    state: IncomeState = "Received" if payload.actual_date is not None else "Scheduled"
-
-    created_income = IncomeRead(
-        id=uuid4(),
-        source=payload.source,
-        amount_cop=payload.amount_cop,
-        expected_date=payload.expected_date,
-        actual_date=payload.actual_date,
-        record_state=state,
-        created_at=now,
-        updated_at=now,
-    )
+    if result.status == "Rejected":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result.error or "InvalidData",
+        )
+    if result.status == "Failed":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.error or "StorageError",
+        )
 
     return IncomeRegistrationResponse(
-        status="Success",
-        error=None,
-        alert=None,
-        income=created_income,
+        status=result.status,
+        error=result.error,
+        alert=result.alert,
+        income=IncomeRead.model_validate(result.entity) if result.entity is not None else None,
     )
 
 
@@ -62,32 +76,59 @@ def list_incomes(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     current_user_id: UUID = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    repo: FinancialRegistryRepository = Depends(get_finance_repo),
 ):
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="date_from cannot be later than date_to",
+        )
 
-# STUB TEMPORAL: Reemplazar con consulta paginada al servicio/repositorio
-    return IncomeListResponse(items=[], total=0, limit=limit, offset=offset)
+    filters = IncomeFilters(
+        date_from=date_from,
+        date_to=date_to,
+        record_state=IncomeStateEnum(record_state) if record_state is not None else None,
+    )
+    try:
+        incomes = repo.incomes.list_by_user(
+            current_user_id,
+            filters,
+            limit=limit,
+            offset=offset,
+        )
+        total = repo.incomes.count_by_user(current_user_id, filters)
+    except StorageError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="StorageError",
+        )
+    return IncomeListResponse(
+        items=[IncomeRead.model_validate(inc) for inc in incomes],
+        total=total,
+        limit=limit,
+        offset=offset,
+    )
 
 
 @router.get("/{income_id}", response_model=IncomeRead, status_code=status.HTTP_200_OK)
 def get_income(
     income_id: UUID,
     current_user_id: UUID = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    repo: FinancialRegistryRepository = Depends(get_finance_repo),
 ):
-
-# STUB TEMPORAL: Si devuelve None -> HTTPException(404)
-    now = datetime.now(timezone.utc)
-    return IncomeRead(
-        id=income_id,
-        source="Nómina",
-        amount_cop=Decimal("2500000.00"),
-        expected_date=date.today(),
-        actual_date=date.today(),
-        record_state="Received",
-        created_at=now,
-        updated_at=now,
-    )
+    try:
+        income = repo.incomes.get_by_id(income_id, current_user_id)
+    except StorageError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="StorageError",
+        )
+    if income is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Income not found",
+        )
+    return IncomeRead.model_validate(income)
 
 
 @router.patch(
@@ -99,34 +140,71 @@ def update_income(
     income_id: UUID,
     payload: IncomeUpdate,
     current_user_id: UUID = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    repo: FinancialRegistryRepository = Depends(get_finance_repo),
+    modify_service: ModifyIncome = Depends(get_modify_income),
 ):
+    try:
+        existing = repo.incomes.get_by_id(income_id, current_user_id)
+    except StorageError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="StorageError",
+        )
+    if existing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Income not found",
+        )
 
-# STUB TEMPORAL: Reemplazar con ModifyIncome(db).modify_income(...)
-    now = datetime.now(timezone.utc)
-    updated_income = IncomeRead(
-        id=income_id,
-        source=payload.source or "Ingreso Actualizado",
-        amount_cop=payload.amount_cop or Decimal("2500000.00"),
-        expected_date=payload.expected_date or date.today(),
-        actual_date=payload.actual_date,
-        record_state=payload.record_state or ("Received" if payload.actual_date else "Scheduled"),
-        created_at=now,
-        updated_at=now,
-    )
+    result = modify_service.modify_income(income_id, payload, current_user_id)
+    if result.status == "Rejected":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=result.error or "InvalidData",
+        )
+    if result.status == "Failed":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.error or "StorageError",
+        )
+
     return IncomeRegistrationResponse(
-        status="Success",
-        error=None,
-        alert=None,
-        income=updated_income,
+        status=result.status,
+        error=result.error,
+        alert=result.alert,
+        income=IncomeRead.model_validate(result.entity) if result.entity is not None else None,
     )
+
 
 @router.delete("/{income_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_income(
     income_id: UUID,
     current_user_id: UUID = Depends(get_current_user_id),
-    db: Session = Depends(get_db),
+    repo: FinancialRegistryRepository = Depends(get_finance_repo),
+    remove_service: RemoveIncome = Depends(get_remove_income),
 ):
+    try:
+        existing = repo.incomes.get_by_id(income_id, current_user_id)
+    except StorageError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="StorageError",
+        )
+    if existing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Income not found",
+        )
 
-# STUB TEMPORAL: Reemplazar con RemoveIncome(db).remove_income(...)
+    result = remove_service.remove_income(income_id, current_user_id)
+    if result.status == "Rejected":
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Income not found",
+        )
+    if result.status == "Failed":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=result.error or "StorageError",
+        )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

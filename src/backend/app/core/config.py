@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     POSTGRES_PASSWORD: SecretStr
     POSTGRES_DB: str
 
+    AUTH_DEV_FALLBACK: bool = True
+    AUTH_SECRET_KEY: SecretStr = SecretStr("dev-only-secret-change-in-production")
+    AUTH_TOKEN_TTL_SECONDS: int = 86400
+
     @property
     def database_url(self) -> URL:
         return URL.create(

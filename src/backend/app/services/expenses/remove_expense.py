@@ -58,7 +58,7 @@ class RemoveExpense:
         expense.record_state = self.deleted_expense_state
 
         try:
-            self.repo.save(expense)
+            saved_expense = self.repo.save(expense)
         except Exception as exc:
             if isinstance(exc, self.invalid_data_exceptions):
                 return RegistrationResult(
@@ -71,4 +71,4 @@ class RemoveExpense:
                 error="StorageError",
             )
 
-        return RegistrationResult(status="Success")
+        return RegistrationResult(status="Success", entity=saved_expense)

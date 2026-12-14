@@ -97,7 +97,7 @@ class RegisterIncome:
         # 4. Persist through Samuel's FinancialRegistryRepository.
         # The repository performs flush, not commit.
         try:
-            self.repo.save(new_income)
+            saved_income = self.repo.save(new_income)
 
         except (
             DuplicateError,
@@ -116,4 +116,4 @@ class RegisterIncome:
             )
 
         # 5. Return standardized result.
-        return RegistrationResult(status="Success")
+        return RegistrationResult(status="Success", entity=saved_income)

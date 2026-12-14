@@ -6,8 +6,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.router import api_router
-from app.db.session import engine
-from app.models import Base
+from app.core.config import settings
+from app.core.security import DEV_TEST_USER_ID
+from app.db.session import SessionLocal, engine
+from app.models import Base, User
+from app.repositories import FinancialRegistryRepository, UserRepository
+from app.services.auth import hash_password
+from app.services.categories import seed_default_categories
+from app.services.paymethods import seed_default_paymethods
 
 logger = logging.getLogger(__name__)
 
@@ -21,10 +27,40 @@ def db_disponible() -> bool:
         return False
 
 
+def _ensure_dev_user() -> None:
+    """Idempotently seed DEV_TEST_USER_ID + starter catalogs when AUTH_DEV_FALLBACK is enabled."""
+    db = SessionLocal()
+    try:
+        users = UserRepository(db)
+        finance = FinancialRegistryRepository(db)
+        user = users.get_by_id(DEV_TEST_USER_ID)
+        if user is None:
+            user = users.get_by_email("dev@unbudget.example.com")
+        if user is None:
+            user = User(
+                id=DEV_TEST_USER_ID,
+                first_name="Usuario",
+                last_name="Demo",
+                email="dev@unbudget.example.com",
+                password_hash=hash_password("dev-demo-not-for-prod"),
+            )
+            users.save(user)
+        seed_default_categories(finance, user.id)
+        seed_default_paymethods(finance, user.id)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("No se pudo inicializar el usuario de desarrollo")
+    finally:
+        db.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     if db_disponible():
         Base.metadata.create_all(bind=engine)
+        if settings.AUTH_DEV_FALLBACK:
+            _ensure_dev_user()
     else:
         logger.warning("La app arrancó sin conexión a la base de datos")
     yield
@@ -40,6 +76,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(api_router, prefix="/api/v1")
+
 
 @app.get("/health")
 def health(response: Response):

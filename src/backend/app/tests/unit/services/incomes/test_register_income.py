@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import pytest
 
+from app.repositories import StorageError
 from app.services.incomes.register_income import RegisterIncome
 
 
@@ -132,7 +133,7 @@ def test_register_income_returns_storage_error_when_save_fails(
     register_income_dependencies,
 ):
     dependencies = register_income_dependencies
-    dependencies["repo"].save.side_effect = RuntimeError(
+    dependencies["repo"].save.side_effect = StorageError(
         "Database connection failed"
     )
 

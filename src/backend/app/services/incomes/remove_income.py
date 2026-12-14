@@ -58,7 +58,7 @@ class RemoveIncome:
         income.record_state = self.deleted_income_state
 
         try:
-            self.repo.save(income)
+            saved_income = self.repo.save(income)
         except Exception as exc:
             if isinstance(exc, self.invalid_data_exceptions):
                 return RegistrationResult(
@@ -71,4 +71,4 @@ class RemoveIncome:
                 error="StorageError",
             )
 
-        return RegistrationResult(status="Success")
+        return RegistrationResult(status="Success", entity=saved_income)

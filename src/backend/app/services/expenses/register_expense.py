@@ -140,7 +140,7 @@ class RegisterExpense:
         # 6. Persist the expense.
         # Samuel's repository performs flush, not commit.
         try:
-            self.repo.save(new_expense)
+            saved_expense = self.repo.save(new_expense)
 
         except Exception as exc:
             if isinstance(exc, self.invalid_data_exceptions):
@@ -168,4 +168,5 @@ class RegisterExpense:
         return RegistrationResult(
             status="Success",
             alert="Overrun" if budget_status.is_overrun else None,
+            entity=saved_expense,
         )

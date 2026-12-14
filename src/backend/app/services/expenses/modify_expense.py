@@ -168,7 +168,7 @@ class ModifyExpense:
         expense.date = expense_date
 
         try:
-            self.repo.save(expense)
+            saved_expense = self.repo.save(expense)
 
         except Exception as exc:
             if isinstance(exc, self.invalid_data_exceptions):
@@ -191,4 +191,5 @@ class ModifyExpense:
         return RegistrationResult(
             status="Success",
             alert="Overrun" if budget_status.is_overrun else None,
+            entity=saved_expense,
         )
