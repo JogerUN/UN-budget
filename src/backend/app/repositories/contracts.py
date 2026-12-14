@@ -234,7 +234,7 @@ class ExpenseQueries(Protocol):
     def list_by_user(
         self,
         user_id: UUID,
-        filters: ExpenseFilters = ExpenseFilters(),
+        filters: ExpenseFilters,
         *,
         limit: int = 50,
         offset: int = 0,
@@ -243,7 +243,7 @@ class ExpenseQueries(Protocol):
         ...
 
     def count_by_user(
-        self, user_id: UUID, filters: ExpenseFilters = ExpenseFilters()
+        self, user_id: UUID, filters: ExpenseFilters
     ) -> int: ...
 
     def sum_for_category(
@@ -270,7 +270,7 @@ class IncomeQueries(Protocol):
     def list_by_user(
         self,
         user_id: UUID,
-        filters: IncomeFilters = IncomeFilters(),
+        filters: IncomeFilters,
         *,
         limit: int = 50,
         offset: int = 0,
@@ -279,7 +279,7 @@ class IncomeQueries(Protocol):
         ...
 
     def count_by_user(
-        self, user_id: UUID, filters: IncomeFilters = IncomeFilters()
+        self, user_id: UUID, filters: IncomeFilters
     ) -> int: ...
 
     def sum_received(self, user_id: UUID, date_from: date, date_to: date) -> Decimal:
