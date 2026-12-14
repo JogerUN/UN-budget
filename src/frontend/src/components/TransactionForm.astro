@@ -10,7 +10,13 @@
   </div>
 
   <div class="card-body p-4">
-    <!-- Alerta no bloqueante de sobregiro presupuestal (RN-02) -->
+    <!-- Alerta de confirmación tras registro exitoso (REQ-02 flujo principal paso 10 y flujo alternativo) -->
+    <div id="form-success-alert" class="alert alert-success alert-dismissible fade show d-none" role="alert">
+      <span id="form-success-text">Gasto registrado correctamente.</span>
+      <button type="button" class="btn-close" id="btn-close-success" aria-label="Cerrar confirmación"></button>
+    </div>
+
+    <!-- Alerta no bloqueante de sobregiro presupuestal (RN-02 / BR-02) -->
     <div id="overrun-alert" class="alert alert-warning alert-dismissible fade show d-none" role="alert">
       <div class="d-flex align-items-start gap-2">
         <span class="fw-bold">Aviso de Presupuesto:</span>
@@ -91,6 +97,9 @@
           <select id="tx-category" name="category_id" class="form-select" required>
             <option value="" selected disabled>Cargando categorías...</option>
           </select>
+          <div id="tx-category-type-info" class="form-text">
+            Tipo de gasto: <span id="tx-category-type-label" class="fw-semibold text-dark">Selecciona una categoría</span>
+          </div>
         </div>
 
         <div class="mb-3">
@@ -151,6 +160,8 @@
   const txPayMethodSelect = document.getElementById('tx-paymethod') as HTMLSelectElement | null;
   const txSourceInput = document.getElementById('tx-source') as HTMLInputElement | null;
 
+  const successAlert = document.getElementById('form-success-alert');
+  const closeSuccessBtn = document.getElementById('btn-close-success');
   const overrunAlert = document.getElementById('overrun-alert');
   const closeOverrunBtn = document.getElementById('btn-close-overrun');
 
@@ -179,6 +190,11 @@
 
   typeExpenseRadio?.addEventListener('change', toggleTransactionFields);
   typeIncomeRadio?.addEventListener('change', toggleTransactionFields);
+
+  closeSuccessBtn?.addEventListener('click', () => {
+    successAlert?.classList.add('d-none');
+  });
+
   closeOverrunBtn?.addEventListener('click', () => {
     overrunAlert?.classList.add('d-none');
   });
