@@ -82,6 +82,7 @@ def test_modify_income_success(modify_income_dependencies):
     assert income.record_state == "Scheduled"
 
     dependencies["repo"].save.assert_called_once_with(income)
+    assert result.entity is income
 
 
 def test_modify_income_scheduled_to_received(

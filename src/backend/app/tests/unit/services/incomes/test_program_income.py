@@ -65,6 +65,7 @@ def test_program_income_success(program_income_dependencies):
     dependencies["repo"].save.assert_called_once_with(
         dependencies["income"]
     )
+    assert result.entity is dependencies["income"]
 
 
 @pytest.mark.parametrize(

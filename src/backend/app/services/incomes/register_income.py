@@ -115,5 +115,6 @@ class RegisterIncome:
                 error="StorageError",
             )
 
-        # 5. Return standardized result.
-        return RegistrationResult(status="Success")
+        # 5. Return standardized result with the persisted income
+        # (id and timestamps are populated after save).
+        return RegistrationResult(status="Success", entity=new_income)

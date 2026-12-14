@@ -237,4 +237,4 @@ class ModifyIncome:
                 error="StorageError",
             )
 
-        return RegistrationResult(status="Success")
+        return RegistrationResult(status="Success", entity=income)
