@@ -40,7 +40,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Literal, Optional, Protocol, Sequence, TypeVar
+from typing import TYPE_CHECKING, Any, Literal, Optional, Protocol, Sequence, TypeVar
 from uuid import UUID
 
 if TYPE_CHECKING:
@@ -113,6 +113,10 @@ class RegistrationResult:
     status: Literal["Success", "Rejected", "Failed"]
     error: Optional[str] = None   # "InvalidData" | "StorageError"
     alert: Optional[str] = None   # "Overrun"
+    # On "Success": the persisted ORM entity (Expense, Income, ...). Its id and
+    # timestamps are already populated after save() (eager_defaults), so the
+    # routers can build their response from it. None on "Rejected"/"Failed".
+    entity: Optional[Any] = None
 
 
 @dataclass(frozen=True)

@@ -1,0 +1,25 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Joger Munoz\Desktop\UN XIII\IngeSoft1\UN-budget\src\backend\.venv\Scripts\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\Joger Munoz\Desktop\UN XIII\IngeSoft1\UN-budget\src\backend
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collecting ... collected 8 items
+
+tests/api/test_auth_and_catalogs.py::test_openapi_schema_exposes_v1_routes PASSED [ 12%]
+tests/api/test_auth_and_catalogs.py::test_auth_contract_and_validation PASSED [ 25%]
+tests/api/test_auth_and_catalogs.py::test_categories_contract_and_validation PASSED [ 37%]
+tests/api/test_auth_and_catalogs.py::test_paymethods_contract_and_validation PASSED [ 50%]
+tests/api/test_transactions_and_budgets.py::test_expense_creation_contract_and_validation PASSED [ 62%]
+tests/api/test_transactions_and_budgets.py::test_expenses_list_and_param_validation PASSED [ 75%]
+tests/api/test_transactions_and_budgets.py::test_income_contract_and_validation PASSED [ 87%]
+tests/api/test_transactions_and_budgets.py::test_budgets_and_monthly_balances_contract PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\Joger Munoz\Desktop\UN XIII\IngeSoft1\UN-budget\src\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+- generated xml file: C:\Users\Joger Munoz\Desktop\UN XIII\IngeSoft1\UN-budget\docs\testing\api\pytest_api_junit.xml -
+======================== 8 passed, 1 warning in 36.10s ========================
