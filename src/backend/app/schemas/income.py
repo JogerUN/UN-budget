@@ -8,12 +8,16 @@ from pydantic import BaseModel, ConfigDict, Field
 IncomeState = Literal["Scheduled", "Received", "Deleted"]
 
 class IncomeCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     source: str = Field(..., min_length=1, max_length=150)
     amount_cop: Decimal = Field(..., gt=0, max_digits=14, decimal_places=2)
     expected_date: date
     actual_date: date | None = None
 
 class IncomeUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     source: str | None = Field(default=None, min_length=1, max_length=150)
     amount_cop: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
     expected_date: date | None = None

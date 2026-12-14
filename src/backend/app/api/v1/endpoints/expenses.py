@@ -31,8 +31,8 @@ def create_expense(
  # STUB TEMPORAL: Reemplazar con RegisterExpense(db).register_expense(payload, current_user_id)
     now = datetime.now(timezone.utc)
 
-    # Simulamos la regla BR-02: si el gasto es >= 1,000,000 COP dispara alerta Overrun sin bloquear el 201
-    alert_status = "Overrun" if payload.amount_cop >= Decimal("1000000") else None
+    # Simulamos la regla BR-02: si el gasto es >= 500,000 COP dispara alerta Overrun sin bloquear el 201
+    alert_status = "Overrun" if payload.amount_cop >= Decimal("500000") else None
 
     created_expense = ExpenseRead(
         id=uuid4(),

@@ -7,7 +7,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.v1.router import api_router
-from app.api.v1.router import api_router
 from app.db.session import engine, get_db
 from app.models.prueba import Base
 from app.repositories.consultas import ItemRepository
@@ -42,8 +41,6 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
-app.include_router(api_router, prefix="/api/v1")
-
 app.include_router(api_router, prefix="/api/v1")
 
 @app.get("/health")

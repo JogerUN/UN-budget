@@ -9,7 +9,7 @@
 
 ## Global Rules (For Frontend & Services)
 
-1. **Authentication (`user_id` never comes from request body):** Protected routes extract `current_user_id: UUID` from the auth dependency (`Depends(get_current_user)`). Missing/invalid credentials return `401 Unauthorized`.
+1. **Authentication (`user_id` never comes from request body):** Protected routes extract `current_user_id: UUID` from the auth dependency (`Depends(get_current_user_id)`). Missing/invalid credentials return `401 Unauthorized`.
 2. **Validation Errors (`422` vs `400`):**
    * Malformed JSON, wrong types, or violated Pydantic field constraints (`amount_cop <= 0`, `month < 1` or `> 12`) automatically return `422 Unprocessable Entity`.
    * Business-rule rejections (`InvalidData`, inactive/foreign `category_id` or `paymethod_id`, empty allocations) return `400 Bad Request` (or `409 Conflict` for duplicates).
@@ -162,8 +162,8 @@
 | `budgets` | `BudgetService` (`define_monthly_budget`, `get_budget`, `ModifyBudget`, `RemoveBudget`) | `Budget` → `200`/`201` · `None` → `404` · Duplicate period → `409` · `ValueError` → `400` · `RuntimeError` → `503` |
 | `categories` | `BudgetRegister` (`get_categories`, `AddCategory`, `ModifyCategory`, `RemoveCategory`) | `Category` → `200`/`201` · `None` → `404` · Duplicate active name → `409` · Default category delete → `400` |
 | `paymethods` | `PayMethodService` (create, list, update, deactivate) | `PayMethod` → `200`/`201` · `None` → `404` · Duplicate name → `409` |
-| `expenses` | `RegisterExpense.register_expense(data: ExpenseCreate, user_id: UUID)`<br>`ModifyExpense.modify_expense(expense_id: UUID, data: ExpenseUpdate, user_id: UUID)`<br>`RemoveExpense.remove_expense(expense_id: UUID, user_id: UUID)` | `status="Success"` → `201` (`POST`) / `200` (`PATCH`) / `204` (`DELETE`)<br>`status="Rejected"` (`InvalidData`) → `400` (or `404` if `expense_id` not found)<br>`status="Failed"` (`StorageError`) → `503` |
-| `incomes` | `RegisterIncome.register_income(data: IncomeCreate, user_id: UUID)` *(when `actual_date` is set)*<br>`ProgramIncome.program_income(data: IncomeCreate, user_id: UUID)` *(when `actual_date` is `None`)*<br>`ModifyIncome.modify_income(income_id: UUID, data: IncomeUpdate, user_id: UUID)`<br>`RemoveIncome.remove_income(income_id: UUID, user_id: UUID)` | `status="Success"` → `201` (`POST`) / `200` (`PATCH`) / `204` (`DELETE`)<br>`status="Rejected"` (`InvalidData`) → `400` (or `404` if `income_id` not found)<br>`status="Failed"` (`StorageError`) → `503` |
+| `expenses` | `RegisterExpense.register_expense(...)`<br>`ModifyExpense.modify_expense(...)`<br>`RemoveExpense.remove_expense(...)`<br>Queries: `repo.expenses.get_by_id`, `list_by_user`, `count_by_user` | `status="Success"` → `201` (`POST`) / `200` (`PATCH`) / `204` (`DELETE`)<br>Pre-check `get_by_id == None` → `404` · `status="Rejected"` (`InvalidData`) → `400`<br>`status="Failed"` (`StorageError`) → `503` |
+| `incomes` | `RegisterIncome.register_income(...)` *(when `actual_date` is set)*<br>`ProgramIncome.program_income(...)` *(when `actual_date` is `None`)*<br>`ModifyIncome.modify_income(...)`<br>`RemoveIncome.remove_income(...)`<br>Queries: `repo.incomes.get_by_id`, `list_by_user`, `count_by_user` | `status="Success"` → `201` (`POST`) / `200` (`PATCH`) / `204` (`DELETE`)<br>Pre-check `get_by_id == None` → `404` · `status="Rejected"` (`InvalidData`) → `400`<br>`status="Failed"` (`StorageError`) → `503` |
 | `balances` | `BalanceManager` (`get_monthly_balance`, `verify_category_limit`) | `MonthlyBalanceResponse` → `200` |
 
 > **Resolution of Open Decisions (`Transaction Manager B.txt` §8):**

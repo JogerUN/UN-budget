@@ -45,6 +45,6 @@ def get_current_user_profile(
         id=current_user_id,
         first_name="Joger",
         last_name="Munoz",
-        email="joger@unbudget.local",
+        email="joger@unbudget.example.com",
         registration_date=datetime.now(timezone.utc),
     )

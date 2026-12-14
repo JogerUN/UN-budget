@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user_id
@@ -67,6 +67,11 @@ def get_budget_by_period(
     db: Session = Depends(get_db),
 ):
     # STUB TEMPORAL: Reemplazar con BudgetService(db).get_budget_by_period(...)
+    if month != 12 or year != 2026:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Budget not found for this period",
+        )
     now = datetime.now(timezone.utc)
     return BudgetRead(
         id=UUID("66666666-6666-6666-6666-666666666666"),
