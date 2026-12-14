@@ -1,0 +1,80 @@
+---
+// src/frontend/src/components/TransactionList.astro
+// Tabla y filtros de visualización de Gastos e Ingresos según contrato UI (docs/contracts/transaction_manager_ui.md)
+---
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <div>
+      <h2 class="h5 mb-0 fw-bold text-primary">Historial de Transacciones</h2>
+      <small class="text-muted" id="tx-summary-count">0 movimientos registrados</small>
+    </div>
+
+    <!-- Filtro rápido por tipo -->
+    <div class="btn-group btn-group-sm" role="group" aria-label="Filtrar transacciones">
+      <button type="button" class="btn btn-outline-primary active" data-filter="all">Todos</button>
+      <button type="button" class="btn btn-outline-primary" data-filter="expense">Gastos</button>
+      <button type="button" class="btn btn-outline-primary" data-filter="income">Ingresos</button>
+    </div>
+  </div>
+
+  <div class="card-body p-0">
+    <!-- Estado: Cargando -->
+    <div id="list-loading" class="text-center py-5">
+      <div class="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
+      <span class="text-muted">Cargando movimientos...</span>
+    </div>
+
+    <!-- Estado: Error de carga -->
+    <div id="list-error" class="alert alert-danger m-3 d-none" role="alert">
+      <span id="list-error-text">No se pudieron cargar las transacciones.</span>
+    </div>
+
+    <!-- Estado: Lista vacía -->
+    <div id="list-empty" class="text-center py-5 px-3 d-none">
+      <p class="text-muted mb-1 fw-semibold">Aún no tienes movimientos registrados</p>
+      <small class="text-muted">Usa el formulario para agregar tu primer gasto o ingreso.</small>
+    </div>
+
+    <!-- Tabla responsiva de movimientos -->
+    <div id="list-table-wrapper" class="table-responsive d-none">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light text-secondary small text-uppercase">
+          <tr>
+            <th scope="col" class="ps-4">Fecha</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Detalle</th>
+            <th scope="col" class="text-end">Monto (COP)</th>
+            <th scope="col" class="text-end pe-4">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tx-table-body">
+          <!-- Filas inyectadas dinámicamente por transactions.astro -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  const filterButtons = document.querySelectorAll<HTMLButtonElement>('[data-filter]');
+  const tableBody = document.getElementById('tx-table-body');
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const selectedFilter = btn.dataset.filter || 'all';
+
+      // Actualizar estado visual activo de los botones
+      filterButtons.forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      // Filtrar filas existentes por atributo data-row-type
+      const rows = tableBody?.querySelectorAll<HTMLTableRowElement>('tr[data-row-type]');
+      rows?.forEach((row) => {
+        const rowType = row.dataset.rowType;
+        const shouldShow = selectedFilter === 'all' || rowType === selectedFilter;
+        row.classList.toggle('d-none', !shouldShow);
+      });
+    });
+  });
+</script>

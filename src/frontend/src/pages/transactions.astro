@@ -1,0 +1,434 @@
+---
+// src/frontend/src/pages/transactions.astro
+import BaseLayout from '../layouts/BaseLayout.astro';
+import TransactionForm from '../components/TransactionForm.astro';
+import TransactionList from '../components/TransactionList.astro';
+---
+
+<BaseLayout title="Gestor de Transacciones | Gestor de Finanzas">
+  <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+      <h1 class="h3 fw-bold text-dark mb-1">Gestor de Transacciones</h1>
+      <p class="text-muted mb-0">Registra y consulta tus gastos e ingresos personales en COP.</p>
+    </div>
+    <a href="/" class="btn btn-outline-secondary btn-sm">
+      &larr; Volver al Diagnóstico
+    </a>
+  </div>
+
+  <div class="row g-4 align-items-start">
+    <div class="col-12 col-lg-5">
+      <TransactionForm />
+    </div>
+    <div class="col-12 col-lg-7">
+      <TransactionList />
+    </div>
+  </div>
+</BaseLayout>
+
+<script>
+  import * as provider from '../scripts/transactions-api.js';
+
+  const {
+    listExpenses,
+    listIncomes,
+    createExpense,
+    createIncome,
+    deleteExpense,
+    deleteIncome,
+  } = provider;
+
+  // Referencias del formulario alineadas con TransactionForm.astro (§6.1)
+  const txForm = document.getElementById('transaction-form') as HTMLFormElement | null;
+  const typeExpenseRadio = document.getElementById('type-expense') as HTMLInputElement | null;
+  const txAmountInput = document.getElementById('tx-amount') as HTMLInputElement | null;
+  const txDateInput = document.getElementById('tx-date') as HTMLInputElement | null;
+  const txCategorySelect = document.getElementById('tx-category') as HTMLSelectElement | null;
+  const txCategoryTypeLabel = document.getElementById('tx-category-type-label');
+  const txPayMethodSelect = document.getElementById('tx-paymethod') as HTMLSelectElement | null;
+  const txSourceInput = document.getElementById('tx-source') as HTMLInputElement | null;
+  const txActualDateInput = document.getElementById('tx-actual-date') as HTMLInputElement | null;
+  const submitBtn = document.getElementById('btn-submit-tx') as HTMLButtonElement | null;
+
+  // Alertas del formulario
+  const formSuccessAlert = document.getElementById('form-success-alert');
+  const formSuccessText = document.getElementById('form-success-text');
+  const overrunAlert = document.getElementById('overrun-alert');
+  const overrunAlertText = document.getElementById('overrun-alert-text');
+  const formErrorAlert = document.getElementById('form-error-alert');
+  const formErrorText = document.getElementById('form-error-text');
+
+  // Referencias de la lista
+  const listLoading = document.getElementById('list-loading');
+  const listError = document.getElementById('list-error');
+  const listErrorText = document.getElementById('list-error-text');
+  const listEmpty = document.getElementById('list-empty');
+  const listTableWrapper = document.getElementById('list-table-wrapper');
+  const tableBody = document.getElementById('tx-table-body');
+  const summaryCount = document.getElementById('tx-summary-count');
+
+  // Mapas de traducción UUID -> Nombre legible (incluye activos e inactivos para historial)
+  const categoryMap = new Map<string, { name: string; type?: string }>();
+  const payMethodMap = new Map<string, string>();
+
+  const EXPENSE_TYPE_LABELS: Record<string, string> = {
+    Need: 'Necesidad',
+    Want: 'Deseo',
+    'Saving/Debt': 'Ahorro / Inversión / Deuda',
+  };
+
+  function formatExpenseType(rawType?: string): string {
+    if (!rawType) return 'Sin clasificar';
+    return EXPENSE_TYPE_LABELS[rawType] || rawType;
+  }
+
+  function updateSelectedCategoryTypeUI() {
+    if (!txCategoryTypeLabel || !txCategorySelect) return;
+    const selectedId = txCategorySelect.value;
+    const meta = selectedId ? categoryMap.get(selectedId) : undefined;
+    txCategoryTypeLabel.textContent = meta
+      ? formatExpenseType(meta.type)
+      : 'Selecciona una categoría';
+  }
+
+  // Formateador de moneda colombiana (COP)
+  const copFormatter = new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  });
+
+  function formatCOP(value: number | string): string {
+    return `${copFormatter.format(Number(value))} COP`;
+  }
+
+  function resetFormAlerts() {
+    formErrorAlert?.classList.add('d-none');
+    formSuccessAlert?.classList.add('d-none');
+    overrunAlert?.classList.add('d-none');
+  }
+
+  function showFormError(message: string) {
+    if (formErrorText) formErrorText.textContent = message;
+    formErrorAlert?.classList.remove('d-none');
+  }
+
+  function showFormSuccess(message: string) {
+    if (formSuccessText) formSuccessText.textContent = message;
+    formSuccessAlert?.classList.remove('d-none');
+  }
+
+  function showOverrunWarning(message: string) {
+    if (overrunAlertText) overrunAlertText.textContent = message;
+    overrunAlert?.classList.remove('d-none');
+  }
+
+  function setListState(state: 'loading' | 'error' | 'empty' | 'ready', errorMsg = '') {
+    listLoading?.classList.toggle('d-none', state !== 'loading');
+    listError?.classList.toggle('d-none', state !== 'error');
+    listEmpty?.classList.toggle('d-none', state !== 'empty');
+    listTableWrapper?.classList.toggle('d-none', state !== 'ready');
+
+    if (state === 'error' && listErrorText) {
+      listErrorText.textContent = errorMsg || 'No se pudieron cargar las transacciones.';
+    }
+  }
+
+  function escapeHtml(raw: string): string {
+    const div = document.createElement('div');
+    div.textContent = raw;
+    return div.innerHTML;
+  }
+
+  // Carga de catálogos con only_active=false (incluye inactivos para historial) y fallback retrocompatible
+  async function fetchCatalogsIncludingInactive() {
+    const anyProvider = provider as Record<string, any>;
+
+    // 1. Si el proveedor ya soporta getCategories({ only_active })
+    if (typeof anyProvider.getCategories === 'function' && typeof anyProvider.getPayMethods === 'function') {
+      return Promise.all([
+        anyProvider.getCategories({ only_active: false }),
+        anyProvider.getPayMethods({ only_active: false }),
+      ]);
+    }
+
+    // 2. Si estamos conectados al API real (API_BASE_URL), consultar ?only_active=false sin tocar transactions-api.js
+    const baseUrl = anyProvider.API_BASE_URL || import.meta.env.PUBLIC_API_BASE_URL;
+    if (baseUrl) {
+      try {
+        const [catRes, pmRes] = await Promise.all([
+          fetch(`${baseUrl}/api/v1/categories?only_active=false`),
+          fetch(`${baseUrl}/api/v1/paymethods?only_active=false`),
+        ]);
+        if (catRes.ok && pmRes.ok) {
+          const catData = await catRes.json();
+          const pmData = await pmRes.json();
+          return [
+            Array.isArray(catData) ? catData : catData.items || [],
+            Array.isArray(pmData) ? pmData : pmData.items || [],
+          ];
+        }
+      } catch {
+        // Si falla el fetch directo, cae al fallback estándar
+      }
+    }
+
+    // 3. Fallback retrocompatible a getActiveCategories / getActivePayMethods
+    return Promise.all([
+      anyProvider.getActiveCategories(),
+      anyProvider.getActivePayMethods(),
+    ]);
+  }
+
+  async function loadCatalogs() {
+    const [categories, payMethods] = await fetchCatalogsIncludingInactive();
+
+    categoryMap.clear();
+    if (txCategorySelect) {
+      txCategorySelect.innerHTML = '<option value="" selected disabled>Selecciona una categoría</option>';
+      categories.forEach((cat: { id: string; name: string; type?: string; is_active?: boolean }) => {
+        // Guardar todos (activos e inactivos) para resolver nombres históricos
+        categoryMap.set(cat.id, { name: cat.name, type: cat.type });
+
+        // Poblar dropdown únicamente con activos
+        if (cat.is_active !== false) {
+          const opt = document.createElement('option');
+          opt.value = cat.id;
+          opt.textContent = cat.type
+            ? `${cat.name} (${formatExpenseType(cat.type)})`
+            : cat.name;
+          txCategorySelect.appendChild(opt);
+        }
+      });
+    }
+    updateSelectedCategoryTypeUI();
+
+    payMethodMap.clear();
+    if (txPayMethodSelect) {
+      txPayMethodSelect.innerHTML = '<option value="" selected disabled>Selecciona un método de pago</option>';
+      payMethods.forEach((pm: { id: string; name: string; is_active?: boolean }) => {
+        // Guardar todos (activos e inactivos) para resolver nombres históricos
+        payMethodMap.set(pm.id, pm.name);
+
+        // Poblar dropdown únicamente con activos
+        if (pm.is_active !== false) {
+          const opt = document.createElement('option');
+          opt.value = pm.id;
+          opt.textContent = pm.name;
+          txPayMethodSelect.appendChild(opt);
+        }
+      });
+    }
+  }
+
+  txCategorySelect?.addEventListener('change', updateSelectedCategoryTypeUI);
+
+  async function renderTransactions() {
+    setListState('loading');
+
+    try {
+      const [expensesRes, incomesRes] = await Promise.all([listExpenses(), listIncomes()]);
+
+      const activeExpenses = expensesRes.items.filter((exp) => exp.record_state !== 'Deleted');
+      const activeIncomes = incomesRes.items.filter((inc) => inc.record_state !== 'Deleted');
+
+      // Unificar movimientos y ordenar del más reciente al más antiguo
+      const unified = [
+        ...activeExpenses.map((exp) => {
+          const catMeta = categoryMap.get(exp.category_id);
+          const typeSuffix = catMeta?.type ? ` · ${formatExpenseType(catMeta.type)}` : '';
+          const methodLabel = payMethodMap.get(exp.paymethod_id) || 'Método desconocido';
+
+          return {
+            id: exp.id,
+            type: 'expense' as const,
+            date: exp.date,
+            amount: Number(exp.amount_cop),
+            title: catMeta?.name || 'Categoría sin nombre',
+            subtitle: `${methodLabel}${typeSuffix}`,
+          };
+        }),
+        ...activeIncomes.map((inc) => ({
+          id: inc.id,
+          type: 'income' as const,
+          date: inc.actual_date || inc.expected_date,
+          amount: Number(inc.amount_cop),
+          title: inc.source,
+          subtitle:
+            inc.record_state === 'Received'
+              ? 'Ingreso recibido'
+              : `Programado (${inc.expected_date})`,
+        })),
+      ].sort((a, b) => b.date.localeCompare(a.date));
+
+      if (summaryCount) {
+        const label =
+          unified.length === 1 ? '1 movimiento registrado' : `${unified.length} movimientos registrados`;
+        summaryCount.textContent = label;
+      }
+
+      if (unified.length === 0) {
+        if (tableBody) tableBody.innerHTML = '';
+        setListState('empty');
+        return;
+      }
+
+      // Respetar el filtro activo en los botones de TransactionList
+      const activeFilterBtn = document.querySelector<HTMLButtonElement>('[data-filter].active');
+      const currentFilter = activeFilterBtn?.dataset.filter || 'all';
+
+      if (tableBody) {
+        tableBody.innerHTML = unified
+          .map((item) => {
+            const isExpense = item.type === 'expense';
+            const badgeHtml = isExpense
+              ? '<span class="badge bg-danger-subtle text-danger border border-danger-subtle">Gasto</span>'
+              : '<span class="badge bg-success-subtle text-success border border-success-subtle">Ingreso</span>';
+
+            const amountClass = isExpense ? 'text-danger' : 'text-success';
+            const sign = isExpense ? '-' : '+';
+            const actionAttr = isExpense ? 'delete-expense' : 'delete-income';
+            const hiddenClass = currentFilter !== 'all' && currentFilter !== item.type ? 'd-none' : '';
+
+            return `
+              <tr data-row-type="${item.type}" class="${hiddenClass}">
+                <td class="ps-4 text-nowrap small text-muted">${escapeHtml(item.date)}</td>
+                <td>${badgeHtml}</td>
+                <td>
+                  <div class="fw-semibold text-dark">${escapeHtml(item.title)}</div>
+                  <div class="small text-muted">${escapeHtml(item.subtitle)}</div>
+                </td>
+                <td class="text-end fw-bold text-nowrap ${amountClass}">
+                  ${sign} ${formatCOP(item.amount)}
+                </td>
+                <td class="text-end pe-4">
+                  <button
+                    type="button"
+                    class="btn btn-outline-danger btn-sm"
+                    data-action="${actionAttr}"
+                    data-id="${escapeHtml(item.id)}"
+                    title="Eliminar movimiento"
+                  >
+                    Eliminar
+                  </button>
+                </td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      setListState('ready');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error de conexión al obtener transacciones.';
+      setListState('error', msg);
+    }
+  }
+
+  // Envío del formulario (Crear Gasto o Ingreso)
+  txForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    resetFormAlerts();
+
+    const isExpense = typeExpenseRadio?.checked ?? true;
+    const amount_cop = Number(txAmountInput?.value);
+
+    if (!Number.isFinite(amount_cop) || amount_cop <= 0) {
+      showFormError('Ingresa un monto válido mayor a 0.');
+      return;
+    }
+
+    if (submitBtn) submitBtn.disabled = true;
+
+    try {
+      if (isExpense) {
+        const date = txDateInput?.value || '';
+        const category_id = txCategorySelect?.value || '';
+        const paymethod_id = txPayMethodSelect?.value || '';
+
+        if (!date || !category_id || !paymethod_id) {
+          showFormError('Completa la fecha, categoría y método de pago del gasto.');
+          return;
+        }
+
+        const result = await createExpense({ amount_cop, date, category_id, paymethod_id });
+
+        showFormSuccess('Gasto registrado correctamente.');
+
+        if (result.isOverrun) {
+          showOverrunWarning(
+            result.alertMessage || 'Has superado el monto presupuestado para esta categoría.'
+          );
+        }
+      } else {
+        const source = txSourceInput?.value.trim() || '';
+        const expected_date = txDateInput?.value || '';
+        const actual_date = txActualDateInput?.value || null;
+
+        if (!source || !expected_date) {
+          showFormError('Completa la fuente y la fecha esperada del ingreso.');
+          return;
+        }
+
+        await createIncome({ source, amount_cop, expected_date, actual_date });
+        showFormSuccess('Ingreso registrado correctamente.');
+      }
+
+      // Limpiar monto, fuente y fecha real tras guardar exitosamente
+      if (txAmountInput) txAmountInput.value = '';
+      if (txSourceInput) txSourceInput.value = '';
+      if (txActualDateInput) txActualDateInput.value = '';
+
+      await renderTransactions();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error inesperado al guardar la transacción.';
+      showFormError(msg);
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  // Delegación de eventos para eliminar movimientos desde la tabla
+  tableBody?.addEventListener('click', async (event) => {
+    const target = event.target as HTMLElement | null;
+    const deleteBtn = target?.closest<HTMLButtonElement>('button[data-action]');
+    if (!deleteBtn) return;
+
+    const action = deleteBtn.dataset.action;
+    const id = deleteBtn.dataset.id;
+    if (!action || !id) return;
+
+    resetFormAlerts();
+    deleteBtn.disabled = true;
+
+    try {
+      if (action === 'delete-expense') {
+        await deleteExpense(id);
+      } else {
+        await deleteIncome(id);
+      }
+
+      await renderTransactions();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Error al eliminar el movimiento.';
+      showFormError(msg);
+      deleteBtn.disabled = false;
+    }
+  });
+
+  // Inicialización de la vista
+  async function initPage() {
+    try {
+      await loadCatalogs();
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar los catálogos de categorías o métodos de pago.';
+      showFormError(msg);
+    }
+    await renderTransactions();
+  }
+
+  initPage();
+</script>
