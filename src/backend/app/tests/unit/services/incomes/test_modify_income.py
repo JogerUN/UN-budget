@@ -3,6 +3,8 @@ from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
+from app.repositories import StorageError
+
 
 import pytest
 
@@ -274,10 +276,7 @@ def test_modify_income_returns_storage_error_when_save_fails(
     modify_income_dependencies,
 ):
     dependencies = modify_income_dependencies
-
-    dependencies["repo"].save.side_effect = RuntimeError(
-        "Database connection failed"
-    )
+    dependencies["repo"].save.side_effect = StorageError("Database connection failed")
 
     result = dependencies["service"].modify_income(
         dependencies["income_id"],
