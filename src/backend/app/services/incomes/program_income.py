@@ -5,8 +5,13 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
-from app.services.results import RegistrationResult
-
+from app.repositories import (
+    ConstraintViolationError,
+    DuplicateError,
+    ReferenceNotFoundError,
+    RegistrationResult,
+    StorageError,
+)
 
 class IncomeInput(Protocol):
     """Data required to program a future income."""
@@ -30,12 +35,10 @@ class ProgramIncome:
         repo: Any,
         income_model: Any,
         scheduled_income_state: Any,
-        invalid_data_exceptions: tuple[type[Exception], ...] = (),
     ) -> None:
         self.repo = repo
         self.income_model = income_model
         self.scheduled_income_state = scheduled_income_state
-        self.invalid_data_exceptions = invalid_data_exceptions
 
     def program_income(
         self,
@@ -95,13 +98,17 @@ class ProgramIncome:
         try:
             self.repo.save(new_income)
 
-        except Exception as exc:
-            if isinstance(exc, self.invalid_data_exceptions):
-                return RegistrationResult(
-                    status="Rejected",
-                    error="InvalidData",
-                )
+        except (
+            DuplicateError,
+            ConstraintViolationError,
+            ReferenceNotFoundError,
+        ):
+            return RegistrationResult(
+                status="Rejected",
+                error="InvalidData",
+            )
 
+        except StorageError:
             return RegistrationResult(
                 status="Failed",
                 error="StorageError",

@@ -3,8 +3,13 @@ from decimal import Decimal
 from typing import Any, Protocol
 from uuid import UUID
 
-from app.services.results import RegistrationResult
-
+from app.repositories import (
+    ConstraintViolationError,
+    DuplicateError,
+    ReferenceNotFoundError,
+    RegistrationResult,
+    StorageError,
+)
 
 class IncomeUpdate(Protocol):
     """Data required to modify an income."""
@@ -31,13 +36,11 @@ class ModifyIncome:
         scheduled_income_state: Any,
         received_income_state: Any,
         deleted_income_state: Any,
-        invalid_data_exceptions: tuple[type[Exception], ...] = (),
     ) -> None:
         self.repo = repo
         self.scheduled_income_state = scheduled_income_state
         self.received_income_state = received_income_state
         self.deleted_income_state = deleted_income_state
-        self.invalid_data_exceptions = invalid_data_exceptions
 
     def modify_income(
         self,
@@ -99,13 +102,13 @@ class ModifyIncome:
                     error="InvalidData",
                 )
 
-        except Exception as exc:
-            if isinstance(exc, self.invalid_data_exceptions):
-                return RegistrationResult(
-                    status="Rejected",
-                    error="InvalidData",
-                )
+        except ReferenceNotFoundError:
+            return RegistrationResult(
+                status="Rejected",
+                error="InvalidData",
+            )
 
+        except StorageError:
             return RegistrationResult(
                 status="Failed",
                 error="StorageError",
@@ -218,13 +221,17 @@ class ModifyIncome:
         try:
             self.repo.save(income)
 
-        except Exception as exc:
-            if isinstance(exc, self.invalid_data_exceptions):
-                return RegistrationResult(
-                    status="Rejected",
-                    error="InvalidData",
-                )
+        except (
+            DuplicateError,
+            ConstraintViolationError,
+            ReferenceNotFoundError,
+        ):
+            return RegistrationResult(
+                status="Rejected",
+                error="InvalidData",
+            )
 
+        except StorageError:
             return RegistrationResult(
                 status="Failed",
                 error="StorageError",
