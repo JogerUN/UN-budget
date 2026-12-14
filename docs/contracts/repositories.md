@@ -94,7 +94,7 @@
   * `IncomeFilters`: `date_from: date | None`, `date_to: date | None`, `record_state: IncomeState | None` (excludes `"Deleted"` by default)
   * `CategoryTotal`: `category_id: UUID`, `category_name: str`, `category_type: CategoryType`, `total_amount_cop: Decimal`
 * **Service Action Outputs (`Deliverable 01 §3.2 & §3.4`, `Deliverable 02 §1.2 & §3`):**
-  * `RegistrationResult`: `status: "Success" | "Rejected" | "Failed"`, `error: str | None`, `alert: str | None` (`"Overrun"` when `BalanceManager.verify_category_limit` detects an overrun)
+  * `RegistrationResult`: `status: "Success" | "Rejected" | "Failed"`, `error: str | None`, `alert: str | None` (`"Overrun"` when `BalanceManager.verify_category_limit` detects an overrun), `entity: Any | None` (on `"Success"`, the persisted ORM entity, e.g. `Expense` or `Income`, with `id` and timestamps already populated after `save`; routers use it to build their response. `None` on `"Rejected"` / `"Failed"`)
   * `BudgetLimitStatus`: `is_overrun: bool`, `alert: str | None` (`"Overrun"` or `None`)
 
 ---
