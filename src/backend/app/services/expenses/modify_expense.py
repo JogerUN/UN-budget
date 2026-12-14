@@ -186,9 +186,11 @@ class ModifyExpense:
             user_id,
             category_id,
             amount,
+            expense_date,
         )
 
         return RegistrationResult(
             status="Success",
             alert="Overrun" if budget_status.is_overrun else None,
+            entity=expense,
         )

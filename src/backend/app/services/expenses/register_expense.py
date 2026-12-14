@@ -168,4 +168,5 @@ class RegisterExpense:
         return RegistrationResult(
             status="Success",
             alert="Overrun" if budget_status.is_overrun else None,
+            entity=new_expense,
         )
