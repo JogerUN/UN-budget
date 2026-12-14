@@ -33,6 +33,10 @@ class Income(Base):
             name="received_has_actual_date",
         ),
     )
+    # Bring created_at/updated_at back in the same INSERT or UPDATE (RETURNING).
+    # The default ("auto") only does it on INSERT; after ModifyIncome or
+    # RemoveIncome, updated_at would need another query with the session open.
+    __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

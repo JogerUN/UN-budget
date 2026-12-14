@@ -36,6 +36,10 @@ class Budget(Base):
         UniqueConstraint("user_id", "month", "year"),
         # BR-06: amounts only in Colombian pesos.
         CheckConstraint("currency = 'COP'", name="currency_cop"),
+        # Diagram 1.1 (02): a month outside 1-12 is invalid. BudgetService rejects
+        # it first (ValueError); this is the database's second line of defense
+        # (02 §2.4) and comes out as ConstraintViolationError.
+        CheckConstraint("month BETWEEN 1 AND 12", name="month_range"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)

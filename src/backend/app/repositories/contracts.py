@@ -28,7 +28,8 @@ Who uses what (team contract):
 - .budgets .......... BudgetService, DefineBudget, ModifyBudget, RemoveBudget
 - .category_budgets . BudgetService, DefineBudget, ModifyBudget, BalanceManager
 - .categories ....... BudgetRegister, AddCategory, ModifyCategory, RemoveCategory
-- .paymethods ....... Account & Payment Method Manager, RegisterExpense, ModifyExpense
+- .paymethods ....... Account & Payment Method Manager (its validate_paymethod serves
+                      RegisterExpense and ModifyExpense: 01 §2.2, 02 §2.3)
 - .expenses ......... RegisterExpense, ModifyExpense, RemoveExpense, BalanceManager
 - .incomes .......... RegisterIncome, ProgramIncome, ModifyIncome, RemoveIncome, BalanceManager
 
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
         User,
     )
 
-E = TypeVar("E")
+T = TypeVar("T")  # any financial entity; same name as in repositories.md
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +174,8 @@ class CategoryBudgetQueries(Protocol):
     def list_by_budget(self, budget_id: UUID) -> list[CategoryBudget]: ...
 
     def sum_allocated(self, budget_id: UUID) -> Decimal:
-        """Backs Budget.get_total_budgeted(). Decimal('0') if there are no rows."""
+        """The same total as Budget.get_total_budgeted(), computed in SQL instead of
+        over the loaded allocations. Decimal('0') if there are no rows."""
         ...
 
     def delete(self, category_budget: CategoryBudget) -> None: ...
@@ -305,13 +307,13 @@ class FinancialRegistryRepositoryContract(Protocol):
 
     def __init__(self, session: Session) -> None: ...
 
-    def save(self, entity: E) -> E:
+    def save(self, entity: T) -> T:
         """add + flush of any financial entity (create or update).
         It is the save(...) message of diagrams 1.1 and 1.2.
         Raises DuplicateError, ConstraintViolationError, ReferenceNotFoundError,
         StorageError."""
         ...
 
-    def save_all(self, entities: Sequence[E]) -> list[E]:
+    def save_all(self, entities: Sequence[T]) -> list[T]:
         """A single flush. E.g.: Budget + its CategoryBudget rows (BR-01)."""
         ...

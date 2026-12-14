@@ -27,6 +27,10 @@ if TYPE_CHECKING:
 class Expense(Base):
     __tablename__ = "expense"
     __table_args__ = (CheckConstraint("amount_cop > 0", name="amount_cop_positive"),)
+    # Bring created_at/updated_at back in the same INSERT or UPDATE (RETURNING).
+    # The default ("auto") only does it on INSERT; after ModifyExpense or
+    # RemoveExpense, updated_at would need another query with the session open.
+    __mapper_args__ = {"eager_defaults": True}
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(

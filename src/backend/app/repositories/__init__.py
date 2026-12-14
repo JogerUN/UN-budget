@@ -9,6 +9,9 @@ Services and endpoints import only from here:
 
 Everything else in this package (db_errors, the per-entity repositories) is internal.
 """
+# The enums are defined once, in app/models/enums.py; they are re-exported here
+# because repositories.md lists them among the auxiliary contract types.
+from app.models.enums import CategoryType, ExpenseState, IncomeState, PayMethodType
 from app.repositories.contracts import (
     BudgetLimitStatus,
     CategoryTotal,
@@ -37,6 +40,10 @@ __all__ = [
     "ReferenceNotFoundError",
     "StorageError",
     # Auxiliary contract types
+    "CategoryType",
+    "PayMethodType",
+    "ExpenseState",
+    "IncomeState",
     "ExpenseFilters",
     "IncomeFilters",
     "CategoryTotal",

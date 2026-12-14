@@ -48,7 +48,9 @@
 | `get_by_name` | `user_id: UUID, name: str` | `Category \| None` |
 | `list_by_user` | `user_id: UUID, *, category_type: CategoryType \| None = None, only_active: bool = True` | `list[Category]` |
 
-### `repo.paymethods` (used by `Account & Payment Method Manager`, `RegisterExpense`, `ModifyExpense`)
+### `repo.paymethods` (used by `Account & Payment Method Manager`)
+
+> `RegisterExpense` and `ModifyExpense` do not query `repo.paymethods` directly: they validate the payment method through the Account & Payment Method Manager's `validate_paymethod(user_id, paymethod_id)` (Deliverable 01 §2.2, Deliverable 02 §2.3).
 
 | Method | Parameters | Returns |
 | :--- | :--- | :--- |
@@ -101,7 +103,7 @@
 
 1. **No direct commits in repositories:** Repository methods only execute `session.flush()`. Commit or rollback is handled by `get_db` at the end of the FastAPI request; always use that dependency.
 2. **Not found returns `None`:** All `get_*` methods return `None` instead of raising an exception. Services/endpoints check for `None` and map to `404` or `RegistrationResult(status="Rejected", error="InvalidData", alert=None)`.
-3. **Exception mapping for `save` / `save_all`:** `DuplicateError`, `ConstraintViolationError`, and `ReferenceNotFoundError` map to `RegistrationResult(status="Rejected", error="InvalidData", alert=None)`; `StorageError` maps to `RegistrationResult(status="Failed", error="StorageError", alert=None)` (or `RuntimeError` in `BudgetService.define_monthly_budget`).
+3. **Exception mapping for `save` / `save_all`:** `DuplicateError`, `ConstraintViolationError`, and `ReferenceNotFoundError` map to `RegistrationResult(status="Rejected", error="InvalidData", alert=None)`; `StorageError` maps to `RegistrationResult(status="Failed", error="StorageError", alert=None)` (or `RuntimeError` in `BudgetService.define_monthly_budget`). Read methods (`get_*`, `list_*`, `count_*`, `sum_*`, `exists_*`) raise only `StorageError`, when the database fails; services map it in the same way.
 4. **Soft delete via state update + `save`:** `Expense` and `Income` use `record_state = "Deleted"`; `Category` and `PayMethod` use `is_active = False`. Only `budgets` and `category_budgets` expose `delete`.
 5. **Always pass the authenticated `user_id`:** Every query filters by `user_id`; passing another user's ID returns `None` or an empty list (`Need-01`). The only exception is `repo.category_budgets`: its methods take the `budget_id` of a budget already obtained with `repo.budgets.get_by_id(budget_id, user_id)` or `repo.budgets.get_by_period(user_id, month, year)`, so ownership is checked through that budget. Never pass a `budget_id` that did not come from one of those calls.
 6. **Lists and sums exclude deleted records by default:** Expense sums count only `record_state = "Active"`, and income sums count only `record_state = "Received"` (`sum_received`) or `record_state = "Scheduled"` (`sum_scheduled`).
