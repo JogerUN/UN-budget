@@ -11,3 +11,6 @@ backend.code-workspace
 
 # Variables de entorno
 .env
+
+# Otros
+.coverage
