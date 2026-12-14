@@ -30,17 +30,17 @@ import TransactionList from '../components/TransactionList.astro';
   import {
     getActiveCategories,
     getActivePayMethods,
-    getExpenses,
-    getIncomes,
+    listExpenses,
+    listIncomes,
     createExpense,
     createIncome,
     deleteExpense,
     deleteIncome,
   } from '../scripts/transactions-mock.js';
 
-  // Referencias del formulario
-  const txForm = document.getElementById('tx-form') as HTMLFormElement | null;
-  const txTypeSelect = document.getElementById('tx-type') as HTMLSelectElement | null;
+  // Referencias del formulario alineadas con TransactionForm.astro (§6.1)
+  const txForm = document.getElementById('transaction-form') as HTMLFormElement | null;
+  const typeExpenseRadio = document.getElementById('type-expense') as HTMLInputElement | null;
   const txAmountInput = document.getElementById('tx-amount') as HTMLInputElement | null;
   const txDateInput = document.getElementById('tx-date') as HTMLInputElement | null;
   const txCategorySelect = document.getElementById('tx-category') as HTMLSelectElement | null;
@@ -75,8 +75,8 @@ import TransactionList from '../components/TransactionList.astro';
     maximumFractionDigits: 0,
   });
 
-  function formatCOP(value: number): string {
-    return `${copFormatter.format(value)} COP`;
+  function formatCOP(value: number | string): string {
+    return `${copFormatter.format(Number(value))} COP`;
   }
 
   function showFormError(message: string) {
@@ -145,30 +145,37 @@ import TransactionList from '../components/TransactionList.astro';
     setListState('loading');
 
     try {
-      const [expenses, incomes] = await Promise.all([getExpenses(), getIncomes()]);
+      const [expensesRes, incomesRes] = await Promise.all([listExpenses(), listIncomes()]);
+
+      const activeExpenses = expensesRes.items.filter((exp) => exp.record_state !== 'Deleted');
+      const activeIncomes = incomesRes.items.filter((inc) => inc.record_state !== 'Deleted');
 
       // Unificar movimientos y ordenar del más reciente al más antiguo
       const unified = [
-        ...expenses.map((exp) => ({
+        ...activeExpenses.map((exp) => ({
           id: exp.id,
           type: 'expense' as const,
-          date: exp.expense_date,
-          amount: Number(exp.amount),
+          date: exp.date,
+          amount: Number(exp.amount_cop),
           title: categoryMap.get(exp.category_id) || 'Categoría sin nombre',
-          subtitle: payMethodMap.get(exp.pay_method_id) || 'Método desconocido',
+          subtitle: payMethodMap.get(exp.paymethod_id) || 'Método desconocido',
         })),
-        ...incomes.map((inc) => ({
+        ...activeIncomes.map((inc) => ({
           id: inc.id,
           type: 'income' as const,
-          date: inc.actual_date,
-          amount: Number(inc.amount),
+          date: inc.actual_date || inc.expected_date,
+          amount: Number(inc.amount_cop),
           title: inc.source,
-          subtitle: 'Ingreso registrado',
+          subtitle:
+            inc.record_state === 'Received'
+              ? 'Ingreso recibido'
+              : `Programado (${inc.expected_date})`,
         })),
       ].sort((a, b) => b.date.localeCompare(a.date));
 
       if (summaryCount) {
-        const label = unified.length === 1 ? '1 movimiento registrado' : `${unified.length} movimientos registrados`;
+        const label =
+          unified.length === 1 ? '1 movimiento registrado' : `${unified.length} movimientos registrados`;
         summaryCount.textContent = label;
       }
 
@@ -235,10 +242,10 @@ import TransactionList from '../components/TransactionList.astro';
     event.preventDefault();
     hideFormError();
 
-    const type = txTypeSelect?.value || 'expense';
-    const amount = Number(txAmountInput?.value);
+    const isExpense = typeExpenseRadio?.checked ?? true;
+    const amount_cop = Number(txAmountInput?.value);
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!Number.isFinite(amount_cop) || amount_cop <= 0) {
       showFormError('Ingresa un monto válido mayor a 0.');
       return;
     }
@@ -246,46 +253,40 @@ import TransactionList from '../components/TransactionList.astro';
     if (submitBtn) submitBtn.disabled = true;
 
     try {
-      if (type === 'expense') {
-        const expense_date = txDateInput?.value || '';
+      if (isExpense) {
+        const date = txDateInput?.value || '';
         const category_id = txCategorySelect?.value || '';
-        const pay_method_id = txPayMethodSelect?.value || '';
+        const paymethod_id = txPayMethodSelect?.value || '';
 
-        if (!expense_date || !category_id || !pay_method_id) {
+        if (!date || !category_id || !paymethod_id) {
           showFormError('Completa la fecha, categoría y método de pago del gasto.');
           return;
         }
 
-        const result = await createExpense({ amount, expense_date, category_id, pay_method_id });
+        const result = await createExpense({ amount_cop, date, category_id, paymethod_id });
 
-        if (!result.ok) {
-          showFormError(result.error || 'No se pudo registrar el gasto.');
-          return;
-        }
-
-        if (result.overrunWarning) {
-          showOverrunWarning(result.overrunWarning);
+        if (result.isOverrun) {
+          showOverrunWarning(
+            result.alertMessage || 'Has superado el monto presupuestado para esta categoría.'
+          );
         }
       } else {
         const source = txSourceInput?.value.trim() || '';
-        const actual_date = txActualDateInput?.value || '';
+        const expected_date = txDateInput?.value || '';
+        const actual_date = txActualDateInput?.value || null;
 
-        if (!source || !actual_date) {
-          showFormError('Completa la fuente y la fecha del ingreso.');
+        if (!source || !expected_date) {
+          showFormError('Completa la fuente y la fecha esperada del ingreso.');
           return;
         }
 
-        const result = await createIncome({ amount, source, actual_date });
-
-        if (!result.ok) {
-          showFormError(result.error || 'No se pudo registrar el ingreso.');
-          return;
-        }
+        await createIncome({ source, amount_cop, expected_date, actual_date });
       }
 
-      // Limpiar monto y fuente tras guardar exitosamente (mantener fecha de hoy)
+      // Limpiar monto, fuente y fecha real tras guardar exitosamente
       if (txAmountInput) txAmountInput.value = '';
       if (txSourceInput) txSourceInput.value = '';
+      if (txActualDateInput) txActualDateInput.value = '';
 
       await renderTransactions();
     } catch (err) {
@@ -306,21 +307,20 @@ import TransactionList from '../components/TransactionList.astro';
     const id = deleteBtn.dataset.id;
     if (!action || !id) return;
 
+    hideFormError();
     deleteBtn.disabled = true;
 
     try {
-      const result =
-        action === 'delete-expense' ? await deleteExpense(id) : await deleteIncome(id);
-
-      if (!result.ok) {
-        alert(result.error || 'No se pudo eliminar el movimiento.');
-        deleteBtn.disabled = false;
-        return;
+      if (action === 'delete-expense') {
+        await deleteExpense(id);
+      } else {
+        await deleteIncome(id);
       }
 
       await renderTransactions();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Error de red al eliminar.');
+      const msg = err instanceof Error ? err.message : 'Error al eliminar el movimiento.';
+      showFormError(msg);
       deleteBtn.disabled = false;
     }
   });
@@ -330,7 +330,11 @@ import TransactionList from '../components/TransactionList.astro';
     try {
       await loadCatalogs();
     } catch (err) {
-      showFormError('No se pudieron cargar los catálogos de categorías o métodos de pago.');
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar los catálogos de categorías o métodos de pago.';
+      showFormError(msg);
     }
     await renderTransactions();
   }
