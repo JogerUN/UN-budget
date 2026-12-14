@@ -130,12 +130,22 @@ function normalizeRegistration(data, resourceKey, responseStatus) {
 }
 
 // Reference data
+export async function getCategories({ only_active = true } = {}) {
+  const query = buildQueryString({ only_active });
+  return requestJson(`/categories${query}`, { method: 'GET' });
+}
+
+export async function getPayMethods({ only_active = true } = {}) {
+  const query = buildQueryString({ only_active });
+  return requestJson(`/paymethods${query}`, { method: 'GET' });
+}
+
 export async function getActiveCategories() {
-  return requestJson('/categories?only_active=true', { method: 'GET' });
+  return getCategories({ only_active: true });
 }
 
 export async function getActivePayMethods() {
-  return requestJson('/paymethods?only_active=true', { method: 'GET' });
+  return getPayMethods({ only_active: true });
 }
 
 // Expenses
