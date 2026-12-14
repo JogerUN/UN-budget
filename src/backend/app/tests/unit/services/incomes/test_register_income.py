@@ -1,6 +1,7 @@
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
+from app.repositories import StorageError
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -132,9 +133,7 @@ def test_register_income_returns_storage_error_when_save_fails(
     register_income_dependencies,
 ):
     dependencies = register_income_dependencies
-    dependencies["repo"].save.side_effect = RuntimeError(
-        "Database connection failed"
-    )
+    dependencies["repo"].save.side_effect = StorageError("Database connection failed")
 
     result = dependencies["service"].register_income(
         dependencies["data"],
