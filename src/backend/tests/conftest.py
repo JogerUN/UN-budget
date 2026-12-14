@@ -1,4 +1,4 @@
-"""Fixtures for the persistence integration tests (REQ-01).
+"""Fixtures for the persistence integration tests (REQ-01 and REQ-02).
 
 These tests run against a real PostgreSQL database, the same engine the project
 uses, but in a database separated from the development data:
@@ -15,7 +15,7 @@ uses, but in a database separated from the development data:
 Example::
 
     export TEST_DATABASE_URL="postgresql+psycopg://test:test@localhost:5433/unbudget_test"
-    pytest tests/integration -v
+    pytest tests -v
 """
 
 import os
@@ -27,8 +27,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session
 
 # --- Project imports: adjust these paths if they differ in the repository ---
-from app.models import Base, Category, CategoryType, User
-from app.repositories.financial_registry_repository import FinancialRegistryRepository
+from app.models import Base, Category, CategoryType, PayMethod, PayMethodType, User
+from app.repositories import FinancialRegistryRepository
 # -----------------------------------------------------------------------------
 
 
@@ -120,7 +120,7 @@ def repo(db_session):
 
 @pytest.fixture()
 def user(db_session):
-    """Owner of the budgets. Inserted directly, without the repository under test."""
+    """Owner of the test data. Inserted directly, without the repository under test."""
     owner = User(
         id=uuid.uuid4(),
         first_name="Ana",
@@ -155,3 +155,17 @@ def categories(db_session, user):
     db_session.add_all([rent, leisure])
     db_session.flush()
     return rent, leisure
+
+@pytest.fixture()
+def paymethod(db_session, user):
+    """Active payment method of the user, required by every expense (REQ-02)."""
+    cash = PayMethod(
+        id=uuid.uuid4(),
+        user_id=user.id,
+        name="Efectivo",
+        type=PayMethodType("Cash"),
+        is_active=True,
+    )
+    db_session.add(cash)
+    db_session.flush()
+    return cash
