@@ -20,6 +20,7 @@ from app.repositories.category_repository import CategoryRepository
 from app.repositories.category_budget_repository import CategoryBudgetRepository
 from app.repositories.db_errors import flush_or_raise
 from app.repositories.expense_repository import ExpenseRepository
+from app.repositories.income_repository import IncomeRepository
 from app.repositories.paymethod_repository import PayMethodRepository
 
 T = TypeVar("T", bound=Base)
@@ -39,7 +40,7 @@ class FinancialRegistryRepository:
         self.category_budgets = CategoryBudgetRepository(session)
         self.paymethods = PayMethodRepository(session)
         self.expenses = ExpenseRepository(session)
-        # Next step adds incomes here.
+        self.incomes = IncomeRepository(session)
 
     def save(self, entity: T) -> T:
         """Create or update an entity: add + flush, no commit.

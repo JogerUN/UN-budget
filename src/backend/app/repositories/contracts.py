@@ -275,7 +275,8 @@ class IncomeQueries(Protocol):
         limit: int = 50,
         offset: int = 0,
     ) -> list[Income]:
-        """Date descending. record_state=None returns Scheduled + Received."""
+        """Effective date descending (actual_date if received, else expected_date);
+        date_from/date_to filter by it too. record_state=None returns Scheduled + Received."""
         ...
 
     def count_by_user(
