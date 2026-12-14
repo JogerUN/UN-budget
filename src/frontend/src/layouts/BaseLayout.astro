@@ -20,9 +20,12 @@ const { title = 'Gestor de Finanzas — Walking Skeleton' } = Astro.props;
   </head>
   <body class="bg-light text-dark d-flex flex-column min-vh-100">
     <header class="navbar navbar-dark bg-primary shadow-sm">
-      <div class="container">
-        <span class="navbar-brand mb-0 h1 fw-bold">Gestor de Finanzas</span>
-        <span class="badge bg-light text-primary">v0.1 Walking Skeleton</span>
+      <div class="container d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <a href="/" class="navbar-brand mb-0 h1 fw-bold text-decoration-none">Gestor de Finanzas</a>
+        <nav class="d-flex align-items-center gap-2" aria-label="Navegación principal">
+          <a href="/" class="btn btn-outline-light btn-sm">Diagnóstico</a>
+          <a href="/transactions/" class="btn btn-light btn-sm text-primary fw-semibold">Transacciones</a>
+        </nav>
       </div>
     </header>
 
