@@ -1,12 +1,12 @@
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
+from app.repositories import StorageError
 from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
 
-from app.repositories import StorageError
 from app.services.incomes.register_income import RegisterIncome
 
 
@@ -65,6 +65,7 @@ def test_register_income_success(register_income_dependencies):
     dependencies["repo"].save.assert_called_once_with(
         dependencies["income"]
     )
+    assert result.entity is dependencies["income"]
 
 
 @pytest.mark.parametrize(
@@ -133,9 +134,7 @@ def test_register_income_returns_storage_error_when_save_fails(
     register_income_dependencies,
 ):
     dependencies = register_income_dependencies
-    dependencies["repo"].save.side_effect = StorageError(
-        "Database connection failed"
-    )
+    dependencies["repo"].save.side_effect = StorageError("Database connection failed")
 
     result = dependencies["service"].register_income(
         dependencies["data"],

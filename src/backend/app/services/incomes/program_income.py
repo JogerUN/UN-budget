@@ -96,7 +96,7 @@ class ProgramIncome:
         # 4. Persist through Samuel's FinancialRegistryRepository.
         # The repository performs flush, not commit.
         try:
-            saved_income = self.repo.save(new_income)
+            self.repo.save(new_income)
 
         except (
             DuplicateError,
@@ -114,5 +114,6 @@ class ProgramIncome:
                 error="StorageError",
             )
 
-        # 5. Return standardized result.
-        return RegistrationResult(status="Success", entity=saved_income)
+        # 5. Return standardized result with the persisted income
+        # (id and timestamps are populated after save).
+        return RegistrationResult(status="Success", entity=new_income)

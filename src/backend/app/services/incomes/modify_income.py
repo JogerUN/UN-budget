@@ -219,7 +219,7 @@ class ModifyIncome:
 
         # 7. Persist without committing the transaction.
         try:
-            saved_income = self.repo.save(income)
+            self.repo.save(income)
 
         except (
             DuplicateError,
@@ -237,4 +237,4 @@ class ModifyIncome:
                 error="StorageError",
             )
 
-        return RegistrationResult(status="Success", entity=saved_income)
+        return RegistrationResult(status="Success", entity=income)

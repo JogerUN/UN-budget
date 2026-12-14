@@ -1,8 +1,7 @@
 from typing import Any
 from uuid import UUID
 
-from app.services.results import RegistrationResult
-
+from app.repositories import RegistrationResult
 
 class RemoveIncome:
     """
@@ -58,7 +57,7 @@ class RemoveIncome:
         income.record_state = self.deleted_income_state
 
         try:
-            saved_income = self.repo.save(income)
+            self.repo.save(income)
         except Exception as exc:
             if isinstance(exc, self.invalid_data_exceptions):
                 return RegistrationResult(
@@ -71,4 +70,4 @@ class RemoveIncome:
                 error="StorageError",
             )
 
-        return RegistrationResult(status="Success", entity=saved_income)
+        return RegistrationResult(status="Success")

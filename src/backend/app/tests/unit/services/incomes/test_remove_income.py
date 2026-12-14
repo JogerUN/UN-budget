@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
+from app.repositories import StorageError
 
 import pytest
 
@@ -94,7 +95,7 @@ def test_remove_income_returns_storage_error_when_lookup_fails(
     remove_income_dependencies,
 ):
     dependencies = remove_income_dependencies
-    dependencies["repo"].incomes.get_by_id.side_effect = RuntimeError(
+    dependencies["repo"].incomes.get_by_id.side_effect = StorageError(
         "Database connection failed"
     )
 
@@ -113,7 +114,7 @@ def test_remove_income_returns_storage_error_when_save_fails(
     remove_income_dependencies,
 ):
     dependencies = remove_income_dependencies
-    dependencies["repo"].save.side_effect = RuntimeError(
+    dependencies["repo"].save.side_effect = StorageError(
         "Database connection failed"
     )
 
